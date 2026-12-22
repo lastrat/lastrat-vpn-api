@@ -354,7 +354,7 @@ function mapPlan(p) { return { id: p.id, name: p.name, price: p.price, gb: p.gb,
 function mapConfig(c) { return { id: c.id, code: c.code, name: c.name, hwid: c.hwid || '', plan: c.plan_name || 'Manuel', gb: c.gb, used: c.used, exp: c.expires_at ? new Date(c.expires_at).getTime() : 0, state: c.state, online: c.online || 0, srv: [srvName(c.server_id), srvName(c.server_backup)].filter(Boolean).join(' + ') || 'Auto', srvMain: srvName(c.server_id), srvBackup: srvName(c.server_backup), mode: c.mode, maxdev: c.max_devices, down_mbps: c.down, up_mbps: c.up, is_global: c.global, group: c.group_id, rev: c.rev, reseller_id: c.reseller_id }; }
 function mapDevice(d) { return { hwid: d.hwid, model: d.model || '', online: !!d.online, banned: !!d.banned, suspended: !!d.suspended, promo: d.promo || '', note: d.note || '', used: d.used || 0, cfg: (d.configs && d.configs[0]) ? { name: d.configs[0].name, gb: d.configs[0].gb, used: d.configs[0].used } : null, lastSeen: d.last_seen ? new Date(d.last_seen).getTime() : Date.now() }; }
 function mapReseller(r) { return { id: r.id, name: r.name, username: r.username, credit: r.credit, max: r.max, sold: r.sold, used: r.used, active: r.active, note: r.note || '' }; }
-function mapOrder(o) { return { id: o.id, device: o.device_label || '', hwid: o.hwid || '', plan: o.plan_name || '', amount: o.amount, method: o.payment_method, sender: o.sender_phone || '', status: o.status, created: o.created_at ? new Date(o.created_at).getTime() : Date.now() }; }
+function mapOrder(o) { return { id: o.id, device: o.device_label || '', hwid: o.hwid || '', plan: o.plan_name || '', amount: o.amount, method: o.payment_method, sender: o.sender_phone || '', status: o.status, code: (o.config && o.config.code) || '', created: o.created_at ? new Date(o.created_at).getTime() : Date.now() }; }
 function mapDataCode(c) { return { code: c.code, hwid: c.hwid || '', mo: c.mo, valid: c.valid_days, note: c.note || '—', used: c.used }; }
 
 async function loadAll() {
@@ -627,12 +627,15 @@ pages.orders = () => {
   const list = store.orders.filter(o => ordFilter === 'all' || o.status === ordFilter);
   const stTag = s => ({ pending: '<span class="tag t-warn">En attente</span>', approved: '<span class="tag t-ac">Validée</span>', rejected: '<span class="tag t-bad">Refusée</span>' }[s]);
   const rows = list.map(o => `<tr>
-    <td><div class="b">#${o.id}</div><div class="xs mut">${esc(o.device)}</div></td>
+    <td><div class="b">#${o.id}</div><div class="xs mut">${esc(o.device)}</div>${o.hwid ? `<div class="xs mut mono" title="HWID de l'appareil">${esc(o.hwid)}</div>` : ''}</td>
     <td><div class="b sm">${esc(o.plan)}</div><div class="xs mut num">${fmtFCFA(o.amount)}</div></td>
     <td><span class="tag ${o.method === 'OM' ? 't-warn' : 't-info'}">${o.method === 'OM' ? 'Orange Money' : 'MTN MoMo'}</span><div class="xs mut num" style="margin-top:3px">${esc(o.sender)}</div></td>
-    <td><div class="ava-sq" style="width:52px;height:40px;border-radius:8px">${ic('credit-card', 'i18')}</div></td>
+    <td><button class="btn sm" data-proof="${o.id}" title="Voir la capture de paiement">${ic('credit-card', 'i16')}Voir</button></td>
     <td>${stTag(o.status)}<div class="xs mut">${fmtDate(o.created)}</div></td>
-    <td>${o.status === 'pending' ? `<div class="row gap6"><button class="btn sm pri" data-approve="${o.id}">Valider</button><button class="btn sm danger" data-reject="${o.id}">Refuser</button></div>` : '<span class="xs mut">—</span>'}</td>
+    <td>${o.status === 'pending' ? `<div class="row gap6"><button class="btn sm pri" data-approve="${o.id}">Valider</button><button class="btn sm danger" data-reject="${o.id}">Refuser</button></div>`
+      : o.status === 'approved' && o.code ? `<div class="row gap6"><span class="mono sm b">${esc(o.code)}</span><button class="btn ic sm ghost" data-copy-code="${esc(o.code)}" title="Copier le code">${ic('copy', 'i16')}</button></div>`
+      : o.status === 'approved' ? `<button class="btn sm pri" data-approve="${o.id}" title="Commande validée sans forfait créé : créer la config maintenant">Activer le forfait</button>`
+      : '<span class="xs mut">—</span>'}</td>
   </tr>`).join('');
   const tabs = [['all', 'Toutes'], ['pending', 'En attente'], ['approved', 'Validées'], ['rejected', 'Refusées']];
   return `<div class="page-head"><div><h1>Commandes & Paiements</h1><p>Vérifiez les captures Orange Money / MTN MoMo et activez automatiquement le forfait choisi.</p></div>
@@ -829,7 +832,9 @@ function wire(id) {
   }
   if (id === 'orders') {
     document.querySelectorAll('[data-of]').forEach(b => b.addEventListener('click', () => { ordFilter = b.dataset.of; render(); }));
-    document.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', () => { if (LIVE) { act(api.patch('/api/admin/orders', { id: b.dataset.approve, action: 'approve' }), 'Commande validée'); return; } store.orders.find(o => o.id == b.dataset.approve).status = 'approved'; toast('Commande validée, forfait activé', 'ok'); render(); }));
+    document.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', async () => { if (LIVE) { b.disabled = true; try { const r = await api.patch('/api/admin/orders', { id: b.dataset.approve, action: 'approve' }); await loadAll(); showOrderCode(b.dataset.approve, r.code); } catch (e) { b.disabled = false; if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); } return; } store.orders.find(o => o.id == b.dataset.approve).status = 'approved'; toast('Commande validée, forfait activé', 'ok'); render(); }));
+    document.querySelectorAll('[data-copy-code]').forEach(b => b.addEventListener('click', () => copy(b.dataset.copyCode, 'Code copié')));
+    document.querySelectorAll('[data-proof]').forEach(b => b.addEventListener('click', () => showProof(b.dataset.proof)));
     document.querySelectorAll('[data-reject]').forEach(b => b.addEventListener('click', () => { if (LIVE) { act(api.patch('/api/admin/orders', { id: b.dataset.reject, action: 'reject' }), 'Commande refusée'); return; } store.orders.find(o => o.id == b.dataset.reject).status = 'rejected'; toast('Commande refusée'); render(); }));
     const editPay = () => { const p = store.payment; openModal(`<div class="modal-h"><h3>Numéros de paiement</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div><div class="modal-b"><div class="form-grid">
       <div><label class="sm b mut">Numéro Orange Money</label><input class="inp" id="p-om" value="${esc(p.om_number)}" style="margin-top:6px"></div>
@@ -965,6 +970,24 @@ function probeHtml(r) {
     : `<div class="b" style="color:var(--bad,#ff6b6b)">${ic('x', 'i16')} ${esc(r.error || 'Échec du test')}</div>`;
   const steps = (r.steps || []).map(s => `<div class="xs" style="margin-top:4px"><span style="color:${s.ok ? 'var(--ac)' : 'var(--bad,#ff6b6b)'}">${s.ok ? '✔' : '✖'}</span> ${esc(PROBE_STEPS[s.step] || s.step)}${s.ms ? ` <span class="mut">(${s.ms} ms)</span>` : ''}<div class="mut" style="margin-left:16px;word-break:break-all">${esc(s.info || '')}</div></div>`).join('');
   return `<div style="border:1px solid var(--line,#333);border-radius:12px;padding:10px 12px">${head}${steps}</div>`;
+}
+// Commande validée : affiche le code du forfait créé (l'app le reçoit seule au prochain sync).
+function showOrderCode(id, code) {
+  openModal(`<div class="modal-h"><h3>Forfait activé · commande #${esc(id)}</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div>
+    <div class="modal-b"><p class="sm">La config a été créée et liée à l'appareil du client. L'app la reçoit automatiquement (elle se synchronise dès qu'elle voit la commande « Validée », sinon sous 2 min).</p>
+    <p class="sm mut">Si besoin, envoyez ce code au client : il peut le saisir dans l'app (il ne fonctionne que sur son appareil).</p>
+    <div class="row gap8" style="margin-top:12px"><span class="mono b" style="font-size:16px">${esc(code || '—')}</span>${code ? `<button class="btn sm" id="oc-copy">${ic('copy', 'i16')}Copier</button>` : ''}</div></div>`);
+  $('#oc-copy')?.addEventListener('click', () => copy(code, 'Code copié'));
+}
+async function showProof(id) {
+  if (!LIVE) { toast('Capture disponible uniquement en mode connecté', 'bad'); return; }
+  try {
+    const r = await api.get('/api/admin/orders?proof=' + encodeURIComponent(id));
+    const p = String(r.proof || '');
+    const src = !p ? '' : p.startsWith('data:') ? p : 'data:image/jpeg;base64,' + p;
+    openModal(`<div class="modal-h"><h3>Capture · commande #${esc(id)}</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div>
+      <div class="modal-b">${src ? `<img src="${esc(src)}" alt="Capture de paiement" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px">` : '<div class="empty">Aucune capture envoyée.</div>'}</div>`);
+  } catch (e) { if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); }
 }
 async function testServers(body) {
   if (!LIVE) { toast('Test disponible uniquement en mode connecté', 'bad'); return; }

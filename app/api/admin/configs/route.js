@@ -1,12 +1,9 @@
 import { db } from "../../../../lib/supabase.js";
-import { json, bad } from "../../../../lib/helpers.js";
+import { json, bad, mkcode } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 import { onlineCounts } from "../../../../lib/device.js";
 export const dynamic = "force-dynamic";
 
-const pick = (c) => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 34)];
-const rid4 = () => Array.from({ length: 4 }, pick).join("");
-const mkcode = () => "BLK-USER-" + rid4() + "-" + rid4() + "-" + rid4();
 const daysToIso = (d) => d > 0 ? new Date(Date.now() + d * 86400e3).toISOString() : null;
 
 // GET /api/admin/configs?filter=all|active|paused|expired|revoked|global&q=&page=
