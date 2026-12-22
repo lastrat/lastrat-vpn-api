@@ -1,5 +1,5 @@
 import { db } from "../../../../lib/supabase.js";
-import { json, bad } from "../../../../lib/helpers.js";
+import { json, bad, parseGb, addGb } from "../../../../lib/helpers.js";
 import { verifyToken, bearer } from "../../../../lib/reseller-auth.js";
 export const dynamic = "force-dynamic";
 const rid4 = () => { const c = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"; let r = ""; for (let i = 0; i < 4; i++) r += c[Math.floor(Math.random() * c.length)]; return r; };
@@ -15,15 +15,15 @@ export async function POST(req) {
   if (body.plan_id) {
     const { data: p } = await db.from("plans").select("*").eq("id", body.plan_id).maybeSingle();
     if (!p) return bad("Forfait introuvable");
-    gb = p.gb; days = p.duration_days; planName = p.name; planId = p.id;
+    gb = Number(p.gb) || 0; days = p.duration_days; planName = p.name; planId = p.id;
   } else {
-    gb = Math.max(0, parseInt(body.gb) || 0); days = Math.max(0, parseInt(body.days) || 0); planName = "Revendeur";
+    gb = parseGb(body.gb); days = Math.max(0, parseInt(body.days) || 0); planName = "Revendeur";
   }
   const qty = Math.min(20, Math.max(1, parseInt(body.qty) || 1));
   const name = String(body.name || "Client").slice(0, 60);
 
   // Contrôles crédit / limite
-  const need = gb * qty;
+  const need = Math.round(gb * qty * 1000) / 1000;
   if (Number(r.credit_gb) < need) return bad(`Crédit insuffisant : ${need} Go requis, ${r.credit_gb} Go disponibles`, 402);
   if (r.max_codes > 0 && r.codes_sold + qty > r.max_codes) return bad("Limite de codes atteinte", 402);
 
@@ -41,7 +41,7 @@ export async function POST(req) {
   }
   if (!created.length) return bad("Création du code impossible, réessayez", 500);
   // Débit du crédit + compteur : uniquement pour les codes réellement créés.
-  const creditLeft = Number(r.credit_gb) - gb * created.length;
+  const creditLeft = addGb(r.credit_gb, -gb * created.length);
   await db.from("resellers").update({ credit_gb: creditLeft, codes_sold: r.codes_sold + created.length }).eq("id", r.id);
   return json({ ok: true, created, credit_left: creditLeft });
 }

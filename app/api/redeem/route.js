@@ -22,9 +22,9 @@ export async function POST(req) {
     // On marque le code utilisé seulement s'il ne l'était pas (évite le double usage), puis on crédite.
     const { data: claimed } = await db.from("data_codes").update({ used: true, used_at: new Date().toISOString(), hwid }).eq("code", dc.code).eq("used", false).select("code");
     if (!claimed || !claimed.length) return bad("Code déjà utilisé");
-    const addGb = Math.max(1, Math.round((dc.mo || 0) / 1024));
-    await db.from("configs").update({ gb: (c.gb || 0) + addGb, rev: (c.rev || 1) + 1 }).eq("id", c.id);
-    return json({ ok: true, recharge: true, added_gb: addGb, cid: c.id });
+    const add = Math.round((dc.mo || 0) / 1024 * 1000) / 1000; // Mo → Go exact (200 Mo = 0.195 Go), plus d'arrondi à 1 Go
+    await db.from("configs").update({ gb: Math.round((Number(c.gb || 0) + add) * 1000) / 1000, rev: (c.rev || 1) + 1 }).eq("id", c.id);
+    return json({ ok: true, recharge: true, added_gb: add, cid: c.id });
   }
 
   // Code serveur : BLK-USER-...

@@ -1,6 +1,6 @@
 // Actions d'un revendeur sur SES PROPRES clients uniquement (isolation stricte par reseller_id).
 import { db } from "../../../../lib/supabase.js";
-import { json, bad } from "../../../../lib/helpers.js";
+import { json, bad, parseGb, addGb } from "../../../../lib/helpers.js";
 import { verifyToken, bearer } from "../../../../lib/reseller-auth.js";
 export const dynamic = "force-dynamic";
 
@@ -17,11 +17,11 @@ export async function POST(req) {
 
   switch (b.action) {
     case "addgo": {
-      const go = Math.max(1, parseInt(b.gb) || 0);
+      const go = parseGb(b.gb); if (!go) return bad("Quantité de Go invalide");
       if (Number(r.credit_gb) < go) return bad(`Crédit insuffisant : ${go} Go requis, ${r.credit_gb} Go disponibles`, 402);
-      await db.from("configs").update({ gb: Number(c.gb || 0) + go, rev }).eq("id", c.id);
-      await db.from("resellers").update({ credit_gb: Number(r.credit_gb) - go }).eq("id", r.id);
-      return json({ ok: true, credit_left: Number(r.credit_gb) - go });
+      await db.from("configs").update({ gb: addGb(c.gb, go), rev }).eq("id", c.id);
+      await db.from("resellers").update({ credit_gb: addGb(r.credit_gb, -go) }).eq("id", r.id);
+      return json({ ok: true, credit_left: addGb(r.credit_gb, -go) });
     }
     case "extend": {
       const days = Math.max(1, parseInt(b.days) || 30);

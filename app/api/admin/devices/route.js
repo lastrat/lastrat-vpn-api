@@ -1,5 +1,5 @@
 import { db } from "../../../../lib/supabase.js";
-import { json, bad } from "../../../../lib/helpers.js";
+import { json, bad, parseGb, addGb } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 export const dynamic = "force-dynamic";
 const FIVE_MIN = 5 * 60 * 1000;
@@ -64,9 +64,9 @@ export async function PATCH(req) {
     case "note": patch.note = String(b.note || ""); break;
     case "rename": patch.label = String(b.label || ""); break;
     case "addgo": {
-      const go = Math.max(0, parseInt(b.gb) || 0);
+      const go = parseGb(b.gb);
       const { data: cfgs } = await db.from("configs").select("id,gb,rev").eq("hwid", hwid).eq("state", "actif");
-      for (const c of cfgs || []) await db.from("configs").update({ gb: Number(c.gb || 0) + go, rev: Number(c.rev || 1) + 1 }).eq("id", c.id);
+      for (const c of cfgs || []) await db.from("configs").update({ gb: addGb(c.gb, go), rev: Number(c.rev || 1) + 1 }).eq("id", c.id);
       return json({ ok: true, added: go, configs: (cfgs || []).length });
     }
     default: return bad("Action inconnue");

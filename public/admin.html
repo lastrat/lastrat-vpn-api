@@ -249,6 +249,8 @@ const GO = 1024 ** 3, MO = 1024 ** 2;
 function fmtB(b) { b = Math.max(0, +b || 0); if (b >= GO) return (b / GO).toFixed(2) + ' Go'; if (b >= MO) return (b / MO).toFixed(1) + ' Mo'; if (b >= 1024) return (b / 1024).toFixed(0) + ' Ko'; return Math.round(b) + ' o'; }
 function fmtFCFA(n) { return (+n || 0).toLocaleString('fr-FR').replace(/\u202f|,/g, ' ') + ' FCFA'; }
 function fmtDur(o) { const p = []; if (o.d) p.push(o.d + 'j'); if (o.h) p.push(o.h + 'h'); if (o.m) p.push(o.m + 'm'); if (o.s) p.push(o.s + 's'); return p.join(' ') || 'Illimité'; }
+// Go décimal : "0.5", "0,2" → 0.5 / 0.2 (arrondi au Mo près)
+function numGb(v) { const n = parseFloat(String(v ?? '').replace(',', '.')); return n > 0 ? Math.round(n * 1000) / 1000 : 0; }
 function fmtDate(ts) { const d = new Date(ts); const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
 function expLeft(ts) { const d = ts - Date.now(); if (d <= 0) return 'Expiré'; const j = Math.floor(d / 86400e3), h = Math.floor(d % 86400e3 / 3600e3); return j > 0 ? `${j}j ${h}h` : `${h}h`; }
 function rid(n = 4) { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789'; let r = ''; for (let i = 0; i < n; i++) r += c[Math.floor(Math.random() * c.length)]; return r; }
@@ -521,7 +523,7 @@ pages.plans = () => {
       <div class="feat">${ic('device-mobile', 'i16')}Appareils : ${p.dev}</div>
       <div class="feat">${ic('shield-check', 'i16')}Protocoles : ${esc(p.proto)}</div>
     </div>
-    <div class="plan-foot row gap8"><a class="btn sm pri grow" href="#/configs">${ic('key', 'i16')}Utiliser</a><button class="btn sm ic" data-edit-plan="${p.id}" aria-label="Modifier">${ic('pencil-simple', 'i16')}</button></div></div>`;
+    <div class="plan-foot row gap8"><a class="btn sm pri grow" href="#/configs">${ic('key', 'i16')}Utiliser</a><button class="btn sm ic" data-edit-plan="${p.id}" aria-label="Modifier" title="Modifier">${ic('pencil-simple', 'i16')}</button><button class="btn sm ic danger" data-del-plan="${p.id}" aria-label="Supprimer" title="Supprimer le forfait">${ic('trash', 'i16')}</button></div></div>`;
   return `<div class="page-head"><div><h1>Forfaits VPN</h1><p>Créez des offres complètes (durée, quota, débit, appareils, protocoles) pour générer des comptes en un clic.</p></div>
     <button class="btn pri" id="new-plan">${ic('plus', 'i18')}Nouveau forfait</button></div>
     <div class="grid g3">${store.plans.map(card).join('')}</div>`;
@@ -548,7 +550,7 @@ function openConfigEdit(c) {
     <div><label class="sm b mut">Groupe cible (optionnel)</label><select class="inp" id="ce-group" style="margin-top:6px"><option value="">— Aucun groupe —</option>${store.groups.map(g => `<option value="${g.id}">👥 ${esc(g.name)}</option>`).join('')}</select></div>
     <div><label class="sm b mut">Serveur principal</label><select class="inp" id="ce-srv" style="margin-top:6px">${srvOpts('srvMain', '⚡ Automatique (meilleur)')}</select></div>
     <div><label class="sm b mut">Serveur de secours</label><select class="inp" id="ce-srv2" style="margin-top:6px">${srvOpts('srvBackup', '⚡ Automatique (2e meilleur)')}</select></div>
-    <div><label class="sm b mut">Quota (Go · 0 = illimité)</label><input class="inp" id="ce-gb" type="number" min="0" value="${c.gb || 0}" style="margin-top:6px"></div>
+    <div><label class="sm b mut">Quota (Go · 0 = illimité)</label><input class="inp" id="ce-gb" type="text" inputmode="decimal" value="${c.gb || 0}" style="margin-top:6px"></div>
     <div><label class="sm b mut">Mode de quota</label><select class="inp" id="ce-mode" style="margin-top:6px"><option>Quota commun (partagé)</option><option>Quota individuel (par appareil)</option></select></div>
     <div><label class="sm b mut">Max appareils</label><input class="inp" id="ce-maxdev" type="number" min="1" value="${c.maxdev || 1}" style="margin-top:6px"></div>
     <div><label class="sm b mut">Débit ↓ (Mbps · 0 = max)</label><input class="inp" id="ce-down" type="number" min="0" value="${c.down_mbps || 0}" style="margin-top:6px"></div>
@@ -566,10 +568,10 @@ function openConfigEdit(c) {
       if (LIVE) {
         const srvId = n => { const s = store.servers.find(x => x.name === n); return s ? s.id : null; };
         const mv = $('#ce-mode').value.toLowerCase();
-        act(api.patch('/api/admin/configs', { id: c.id, action: 'edit', name: $('#ce-name').value.trim(), hwid: $('#ce-hwid').value.trim(), group_id: $('#ce-group').value || null, server_id: srvId($('#ce-srv').value), server_backup: srvId($('#ce-srv2').value), gb: +$('#ce-gb').value || 0, mode: mv.includes('individuel') ? 'individuel' : 'commun', max_devices: +$('#ce-maxdev').value || 1, down: +$('#ce-down').value || 0, up: +$('#ce-up').value || 0, global: $('#ce-global').checked, duration: durAct, days }), 'Compte mis à jour');
+        act(api.patch('/api/admin/configs', { id: c.id, action: 'edit', name: $('#ce-name').value.trim(), hwid: $('#ce-hwid').value.trim(), group_id: $('#ce-group').value || null, server_id: srvId($('#ce-srv').value), server_backup: srvId($('#ce-srv2').value), gb: numGb($('#ce-gb').value), mode: mv.includes('individuel') ? 'individuel' : 'commun', max_devices: +$('#ce-maxdev').value || 1, down: +$('#ce-down').value || 0, up: +$('#ce-up').value || 0, global: $('#ce-global').checked, duration: durAct, days }), 'Compte mis à jour');
         closeModal(); return;
       }
-      c.name = $('#ce-name').value.trim() || c.name; c.hwid = $('#ce-hwid').value.trim(); c.gb = +$('#ce-gb').value || 0;
+      c.name = $('#ce-name').value.trim() || c.name; c.hwid = $('#ce-hwid').value.trim(); c.gb = numGb($('#ce-gb').value);
       c.down_mbps = +$('#ce-down').value || 0; c.up_mbps = +$('#ce-up').value || 0; c.maxdev = +$('#ce-maxdev').value || 1; c.is_global = $('#ce-global').checked;
       c.srvMain = $('#ce-srv').value; c.srvBackup = $('#ce-srv2').value;
       const ms = (days * 86400 + (+$('#ce-h').value || 0) * 3600 + (+$('#ce-m').value || 0) * 60 + (+$('#ce-s').value || 0)) * 1000;
@@ -586,7 +588,7 @@ function cfgActions(c) {
     { sep: true },
     { ic: 'pencil-simple', label: 'Éditer (durée / quota)', fn: () => openConfigEdit(c) },
     { ic: 'copy', label: 'Dupliquer', fn: () => { if (LIVE) { act(api.patch('/api/admin/configs', { id: c.id, action: 'duplicate' }), 'Code dupliqué'); return; } const n = { ...c, id: Math.max(0, ...store.configs.map(x => x.id)) + 1, code: code(), hwid: '', used: 0, online: 0, state: 'actif' }; store.configs.unshift(n); toast('Code dupliqué', 'ok'); render(); } },
-    { ic: 'plus', label: 'Ajouter des Go', fn: () => { const g = prompt('Combien de Go ajouter ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/configs', { id: c.id, action: 'addgo', gb: +g || 0 }), '+' + (+g || 0) + ' Go'); return; } c.gb = (c.gb || 0) + (+g || 0); c.rev = (c.rev || 1) + 1; toast('+' + (+g || 0) + ' Go', 'ok'); render(); } },
+    { ic: 'plus', label: 'Ajouter des Go', fn: () => { const g = prompt('Combien de Go ajouter ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/configs', { id: c.id, action: 'addgo', gb: numGb(g) }), '+' + numGb(g) + ' Go'); return; } c.gb = Math.round(((+c.gb || 0) + numGb(g)) * 1000) / 1000; c.rev = (c.rev || 1) + 1; toast('+' + numGb(g) + ' Go', 'ok'); render(); } },
     { ic: 'calendar-blank', label: 'Prolonger +30 jours', fn: () => { if (LIVE) { act(api.patch('/api/admin/configs', { id: c.id, action: 'extend', days: 30 }), '+30 jours'); return; } c.exp = Math.max(Date.now(), c.exp || Date.now()) + 30 * 86400e3; c.rev = (c.rev || 1) + 1; toast('+30 jours', 'ok'); render(); } },
     { ic: 'arrow-clockwise', label: 'Reset trafic à 0', fn: () => { if (LIVE) { act(api.patch('/api/admin/configs', { id: c.id, action: 'reset' }), 'Trafic remis à 0'); return; } c.used = 0; c.rev = (c.rev || 1) + 1; toast('Trafic remis à 0', 'ok'); render(); } },
     { sep: true },
@@ -604,7 +606,7 @@ pages.configs = () => {
       <div><label class="sm b mut">HWID (optionnel)</label><input class="inp" id="g-hwid" placeholder="XXXX-XXXX-XXXX-XXXX" style="margin-top:6px"></div>
       <div><label class="sm b mut">Ou assigner à un Groupe (optionnel)</label><select class="inp" id="g-group" style="margin-top:6px"><option value="">— Aucun groupe —</option>${store.groups.map(g => `<option value="${g.id}">👥 ${esc(g.name)} (${g.hwids.length} appareil(s))</option>`).join('')}</select></div>
       <div><label class="sm b mut">Max appareils (si sans HWID/Groupe)</label><input class="inp" id="g-maxdev" type="number" min="1" value="1" style="margin-top:6px"></div>
-      <div><label class="sm b mut">Quota (Go · 0 = illimité)</label><input class="inp" id="g-gb" type="number" min="0" value="10" style="margin-top:6px"></div>
+      <div><label class="sm b mut">Quota (Go · 0 = illimité)</label><input class="inp" id="g-gb" type="text" inputmode="decimal" placeholder="ex. 0.5" value="10" style="margin-top:6px"></div>
       <div><label class="sm b mut">Mode de quota</label><select class="inp" id="g-mode" style="margin-top:6px"><option>Quota commun (partagé)</option><option>Quota individuel</option><option>Diviser entre appareils</option></select></div>
       <div><label class="sm b mut">Débit ↓ (Mbps · 0 = max)</label><input class="inp" id="g-down" type="number" min="0" value="0" style="margin-top:6px"></div>
       <div><label class="sm b mut">Débit ↑ (Mbps · 0 = max)</label><input class="inp" id="g-up" type="number" min="0" value="0" style="margin-top:6px"></div>
@@ -686,7 +688,7 @@ function filterDevices() {
 function devActions(d) {
   return [
     { ic: 'pencil-simple', label: 'Renommer / Note', fn: () => { const nt = prompt('Note interne pour cet appareil :', d.note || ''); if (nt === null) return; if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'note', note: nt }), 'Note enregistrée'); return; } d.note = nt; toast('Note enregistrée', 'ok'); render(); } },
-    { ic: 'lightning', label: 'Recharger data', fn: () => { const g = prompt('Go à ajouter ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'addgo', gb: +g || 0 }), '+' + (+g || 0) + ' Go'); return; } if (d.cfg) { d.cfg.gb += +g || 0; toast('+' + (+g || 0) + ' Go', 'ok'); render(); } else toast('Aucune config active'); } },
+    { ic: 'lightning', label: 'Recharger data', fn: () => { const g = prompt('Go à ajouter ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'addgo', gb: numGb(g) }), '+' + numGb(g) + ' Go'); return; } if (d.cfg) { d.cfg.gb += numGb(g); toast('+' + numGb(g) + ' Go', 'ok'); render(); } else toast('Aucune config active'); } },
     { ic: 'arrow-clockwise', label: 'Reset trafic', fn: () => { if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'reset' }), 'Trafic remis à 0'); return; } d.used = 0; if (d.cfg) d.cfg.used = 0; toast('Trafic remis à 0', 'ok'); render(); } },
     { sep: true },
     { ic: d.suspended ? 'check' : 'clock', label: d.suspended ? 'Réactiver' : 'Suspendre', fn: () => { if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: d.suspended ? 'resume' : 'suspend' }), d.suspended ? 'Appareil réactivé' : 'Appareil suspendu'); return; } d.suspended = !d.suspended; toast(d.suspended ? 'Appareil suspendu' : 'Appareil réactivé', 'ok'); render(); } },
@@ -861,10 +863,10 @@ function wire(id) {
       const qty = Math.min(20, Math.max(1, +$('#g-qty').value || 1));
       const grp = store.groups.find(g => g.id == $('#g-group').value);
       const ms = ((+$('#g-d').value || 0) * 86400 + (+$('#g-h').value || 0) * 3600 + (+$('#g-min').value || 0) * 60 + (+$('#g-sec').value || 0)) * 1000;
-      if (LIVE) { const mv = $('#g-mode').value.toLowerCase(); act(api.post('/api/admin/configs', { name: $('#g-name').value || 'Client', hwid: $('#g-hwid').value.trim(), group_id: $('#g-group').value || null, qty, gb: +$('#g-gb').value || 0, days: +$('#g-d').value || 0, mode: mv.includes('commun') ? 'commun' : mv.includes('individuel') ? 'individuel' : 'diviser', max_devices: +$('#g-maxdev').value || 1, down: +$('#g-down').value || 0, up: +$('#g-up').value || 0, global: $('#g-global').checked, plan_id: $('#g-plan').value || null }), qty + ' code(s) généré(s)'); return; }
+      if (LIVE) { const mv = $('#g-mode').value.toLowerCase(); act(api.post('/api/admin/configs', { name: $('#g-name').value || 'Client', hwid: $('#g-hwid').value.trim(), group_id: $('#g-group').value || null, qty, gb: numGb($('#g-gb').value), days: +$('#g-d').value || 0, mode: mv.includes('commun') ? 'commun' : mv.includes('individuel') ? 'individuel' : 'diviser', max_devices: +$('#g-maxdev').value || 1, down: +$('#g-down').value || 0, up: +$('#g-up').value || 0, global: $('#g-global').checked, plan_id: $('#g-plan').value || null }), qty + ' code(s) généré(s)'); return; }
       for (let i = 0; i < qty; i++) {
         const id2 = Math.max(0, ...store.configs.map(c => c.id)) + 1;
-        store.configs.unshift({ id: id2, name: grp ? ('Groupe ' + grp.name) : (($('#g-name').value || 'Client') + (qty > 1 ? ' ' + (i + 1) : '')), code: code(), hwid: $('#g-hwid').value.trim(), plan: store.plans.find(p => p.id == $('#g-plan').value)?.name || 'Manuel', gb: +$('#g-gb').value || 0, used: 0, exp: ms ? now + ms : 0, state: 'actif', online: 0, srv: 'LS-Server1 + LS-Server2', mode: 'Commun', maxdev: +$('#g-maxdev').value || 1, down_mbps: +$('#g-down').value || 0, up_mbps: +$('#g-up').value || 0, is_global: $('#g-global').checked, rev: 1 });
+        store.configs.unshift({ id: id2, name: grp ? ('Groupe ' + grp.name) : (($('#g-name').value || 'Client') + (qty > 1 ? ' ' + (i + 1) : '')), code: code(), hwid: $('#g-hwid').value.trim(), plan: store.plans.find(p => p.id == $('#g-plan').value)?.name || 'Manuel', gb: numGb($('#g-gb').value), used: 0, exp: ms ? now + ms : 0, state: 'actif', online: 0, srv: 'LS-Server1 + LS-Server2', mode: 'Commun', maxdev: +$('#g-maxdev').value || 1, down_mbps: +$('#g-down').value || 0, up_mbps: +$('#g-up').value || 0, is_global: $('#g-global').checked, rev: 1 });
       }
       toast(qty + ' code(s) généré(s)', 'ok'); render();
     });
@@ -924,7 +926,7 @@ function wire(id) {
     $('#dsel-ban')?.addEventListener('click', () => { const hs = [...devSel]; if (LIVE) { act(Promise.all(hs.map(h => api.patch('/api/admin/devices', { hwid: h, action: 'ban' }))), hs.length + ' banni(s)').then(ok => ok && devSel.clear()); return; } store.devices.forEach(d => { if (devSel.has(d.hwid)) { d.banned = true; d.online = false; } }); toast(devSel.size + ' banni(s)', 'ok'); devSel.clear(); render(); });
     $('#dsel-del')?.addEventListener('click', () => { const hs = [...devSel]; if (LIVE) { act(Promise.all(hs.map(h => api.del('/api/admin/devices?hwid=' + encodeURIComponent(h)))), hs.length + ' supprimé(s)').then(ok => ok && devSel.clear()); return; } const n = devSel.size; store.devices = store.devices.filter(d => !devSel.has(d.hwid)); devSel.clear(); toast(n + ' supprimé(s)'); render(); });
     document.querySelectorAll('[data-copy-promo]').forEach(b => b.addEventListener('click', () => copy(b.dataset.copyPromo, 'Code promo copié')));
-    document.querySelectorAll('[data-dgift]').forEach(b => b.addEventListener('click', () => { const d = store.devices.find(x => x.hwid === b.dataset.dgift); const g = prompt('Go à offrir ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'addgo', gb: +g || 0 }), '+' + (+g || 0) + ' Go offerts'); return; } if (d.cfg) d.cfg.gb += +g || 0; toast('+' + (+g || 0) + ' Go offerts', 'ok'); render(); }));
+    document.querySelectorAll('[data-dgift]').forEach(b => b.addEventListener('click', () => { const d = store.devices.find(x => x.hwid === b.dataset.dgift); const g = prompt('Go à offrir ?', '5'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/devices', { hwid: d.hwid, action: 'addgo', gb: numGb(g) }), '+' + numGb(g) + ' Go offerts'); return; } if (d.cfg) d.cfg.gb += numGb(g); toast('+' + numGb(g) + ' Go offerts', 'ok'); render(); }));
     document.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => popMenu(b, devActions(store.devices.find(x => x.hwid === b.dataset.dev)))));
     $('#dev-export')?.addEventListener('click', () => {
       const rows = [['hwid', 'model', 'online', 'banned', 'config', 'used_bytes', 'promo']].concat(store.devices.map(d => [d.hwid, d.model, d.online, d.banned, d.cfg?.name || '', Math.round(d.used), d.promo]));
@@ -948,7 +950,7 @@ function wire(id) {
     </div><button class="btn pri block" id="re-save" style="margin-top:16px">Créer le revendeur</button></div>`);
       setTimeout(() => $('#re-save')?.addEventListener('click', () => { const u = $('#re-user').value.trim(), pw = $('#re-pass').value; if (!u || pw.length < 6) { toast('Identifiant requis et mot de passe ≥ 6 caractères', 'bad'); return; } if (LIVE) { act(api.post('/api/admin/resellers', { username: u, password: pw, name: $('#re-name').value, credit: +$('#re-credit').value || 0, max: +$('#re-max').value || 0, note: $('#re-note').value }), 'Revendeur créé'); closeModal(); return; } store.resellers.unshift({ id: Date.now(), name: $('#re-name').value || u, username: u, credit: +$('#re-credit').value || 0, max: +$('#re-max').value || 0, note: $('#re-note').value, sold: 0, used: 0, active: true }); closeModal(); toast('Revendeur créé', 'ok'); render(); }), 0);
     });
-    document.querySelectorAll('[data-rech]').forEach(b => b.addEventListener('click', () => { const r = store.resellers.find(x => x.id == b.dataset.rech); const g = prompt('Go à ajouter au crédit de ' + r.name + ' ?', '50'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/resellers', { id: r.id, action: 'recharge', gb: +g || 0 }), '+' + (+g || 0) + ' Go'); return; } r.credit += +g || 0; toast('+' + (+g || 0) + ' Go', 'ok'); render(); }));
+    document.querySelectorAll('[data-rech]').forEach(b => b.addEventListener('click', () => { const r = store.resellers.find(x => x.id == b.dataset.rech); const g = prompt('Go à ajouter au crédit de ' + r.name + ' ?', '50'); if (!g) return; if (LIVE) { act(api.patch('/api/admin/resellers', { id: r.id, action: 'recharge', gb: numGb(g) }), '+' + numGb(g) + ' Go'); return; } r.credit += numGb(g); toast('+' + numGb(g) + ' Go', 'ok'); render(); }));
     document.querySelectorAll('[data-rmenu]').forEach(b => b.addEventListener('click', () => { const r = store.resellers.find(x => x.id == b.dataset.rmenu); popMenu(b, [
       { ic: r.active ? 'clock' : 'check', label: r.active ? 'Suspendre' : 'Réactiver', fn: () => { if (LIVE) { act(api.patch('/api/admin/resellers', { id: r.id, action: r.active ? 'suspend' : 'activate' }), 'État mis à jour'); return; } r.active = !r.active; toast('État mis à jour', 'ok'); render(); } },
       { ic: 'pencil-simple', label: 'Renommer', fn: () => { const n = prompt('Nouveau nom :', r.name); if (n === null) return; if (LIVE) { act(api.patch('/api/admin/resellers', { id: r.id, action: 'rename', name: n }), 'Renommé'); return; } r.name = n; toast('Renommé', 'ok'); render(); } },
@@ -967,13 +969,19 @@ function wire(id) {
     const edit = p => openModal(`<div class="modal-h"><h3>${p ? 'Modifier' : 'Nouveau'} forfait</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div><div class="modal-b"><div class="form-grid">
       <div class="full"><label class="sm b mut">Nom</label><input class="inp" id="pl-name" value="${p ? esc(p.name) : ''}" style="margin-top:6px"></div>
       <div><label class="sm b mut">Prix (FCFA)</label><input class="inp" id="pl-price" type="number" value="${p ? p.price : 1000}" style="margin-top:6px"></div>
-      <div><label class="sm b mut">Quota (Go)</label><input class="inp" id="pl-gb" type="number" value="${p ? p.gb : 6}" style="margin-top:6px"></div>
+      <div><label class="sm b mut">Quota (Go · décimal possible, 0 = illimité)</label><input class="inp" id="pl-gb" type="text" inputmode="decimal" placeholder="ex. 0.2 pour 200 Mo" value="${p ? p.gb : 6}" style="margin-top:6px"></div>
       <div><label class="sm b mut">Durée (jours)</label><input class="inp" id="pl-d" type="number" value="${p ? p.d : 30}" style="margin-top:6px"></div>
       <div><label class="sm b mut">Appareils</label><input class="inp" id="pl-dev" type="number" value="${p ? p.dev : 1}" style="margin-top:6px"></div>
       <div class="full"><label class="sm b mut">Description</label><input class="inp" id="pl-desc" value="${p ? esc(p.desc) : ''}" style="margin-top:6px"></div>
     </div><button class="btn pri block" id="pl-save" style="margin-top:16px">Enregistrer</button></div>`);
     $('#new-plan')?.addEventListener('click', () => { edit(null); hookPlanSave(null); });
     document.querySelectorAll('[data-edit-plan]').forEach(b => b.addEventListener('click', () => { const p = store.plans.find(x => x.id == b.dataset.editPlan); edit(p); hookPlanSave(p); }));
+    document.querySelectorAll('[data-del-plan]').forEach(b => b.addEventListener('click', () => {
+      const p = store.plans.find(x => x.id == b.dataset.delPlan); if (!p) return;
+      if (!confirm(`Supprimer le forfait « ${p.name} » ?\n\nIl disparaît de l'app (onglet Forfaits). Les codes déjà créés et les commandes passées avec ce forfait sont conservés.`)) return;
+      if (LIVE) { act(api.del('/api/admin/plans?id=' + encodeURIComponent(p.id)), 'Forfait supprimé'); return; }
+      store.plans = store.plans.filter(x => x !== p); toast('Forfait supprimé', 'ok'); render();
+    }));
   }
 }
 const CARRIERS = { all: '🌐 Tous opérateurs', orange: 'Orange', mtn: 'MTN', camtel: 'Camtel' };
@@ -1151,8 +1159,8 @@ function openServerModal(srv) {
 }
 function hookPlanSave(p) {
   setTimeout(() => $('#pl-save')?.addEventListener('click', () => {
-    if (LIVE) { const payload = { name: $('#pl-name').value, description: $('#pl-desc').value, price: +$('#pl-price').value || 0, gb: +$('#pl-gb').value || 0, duration_days: +$('#pl-d').value || 0, max_devices: +$('#pl-dev').value || 1, color: p ? p.color : '#3ddc97' }; act(p ? api.patch('/api/admin/plans', { id: p.id, ...payload }) : api.post('/api/admin/plans', payload), 'Forfait enregistré'); closeModal(); return; }
-    const data = { name: $('#pl-name').value || 'Forfait', price: +$('#pl-price').value || 0, gb: +$('#pl-gb').value || 0, d: +$('#pl-d').value || 0, dev: +$('#pl-dev').value || 1, desc: $('#pl-desc').value || '', down: 0, up: 0, proto: 'SSH,WS,TLS,UDP', antip2p: true, active: true, color: p ? p.color : '#3ddc97' };
+    if (LIVE) { const payload = { name: $('#pl-name').value, description: $('#pl-desc').value, price: +$('#pl-price').value || 0, gb: numGb($('#pl-gb').value), duration_days: +$('#pl-d').value || 0, max_devices: +$('#pl-dev').value || 1, color: p ? p.color : '#3ddc97' }; act(p ? api.patch('/api/admin/plans', { id: p.id, ...payload }) : api.post('/api/admin/plans', payload), 'Forfait enregistré'); closeModal(); return; }
+    const data = { name: $('#pl-name').value || 'Forfait', price: +$('#pl-price').value || 0, gb: numGb($('#pl-gb').value), d: +$('#pl-d').value || 0, dev: +$('#pl-dev').value || 1, desc: $('#pl-desc').value || '', down: 0, up: 0, proto: 'SSH,WS,TLS,UDP', antip2p: true, active: true, color: p ? p.color : '#3ddc97' };
     if (p) Object.assign(p, data); else store.plans.push({ ...data, id: Date.now() });
     closeModal(); toast('Forfait enregistré', 'ok'); render();
   }), 0);

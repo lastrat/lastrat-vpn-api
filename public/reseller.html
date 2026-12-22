@@ -86,7 +86,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
       <div class="form-grid">
         <div><label class="sm b mut">Forfait</label><select class="inp" id="g-plan" style="margin-top:6px"><option value="">— Personnalisé —</option></select></div>
         <div><label class="sm b mut">Quantité</label><input class="inp" id="g-qty" type="number" min="1" max="20" value="1" style="margin-top:6px"></div>
-        <div id="g-custom-gb"><label class="sm b mut">Quota (Go)</label><input class="inp" id="g-gb" type="number" min="0" value="10" style="margin-top:6px"></div>
+        <div id="g-custom-gb"><label class="sm b mut">Quota (Go)</label><input class="inp" id="g-gb" type="text" inputmode="decimal" placeholder="ex. 0.5" value="10" style="margin-top:6px"></div>
         <div id="g-custom-d"><label class="sm b mut">Durée (jours)</label><input class="inp" id="g-days" type="number" min="0" value="30" style="margin-top:6px"></div>
         <div style="grid-column:1/-1"><label class="sm b mut">Nom du client (optionnel)</label><input class="inp" id="g-name" placeholder="Ex. Client Paul" style="margin-top:6px"></div>
       </div>
@@ -180,7 +180,7 @@ $("clients-body").addEventListener("click",e=>{
   if(cp){navigator.clipboard&&navigator.clipboard.writeText(cp.dataset.copy);toast("Code copié","ok");return}
   const b=e.target.closest("[data-act]");if(!b)return;
   const id=+b.dataset.id,act=b.dataset.act;
-  if(act==="addgo"){const g=prompt("Combien de Go ajouter ? (débite votre crédit)","1");if(!g)return;clientAction(id,"addgo",{gb:+g||0})}
+  if(act==="addgo"){const g=prompt("Combien de Go ajouter ? (débite votre crédit)","1");if(!g)return;clientAction(id,"addgo",{gb:String(g).replace(",",".")})}
   else if(act==="extend"){clientAction(id,"extend",{days:30})}
   else if(act==="rename"){const n=prompt("Nouveau nom du client :",b.dataset.name||"");if(n===null)return;clientAction(id,"rename",{name:n})}
   else if(act==="revoke"){if(confirm("Révoquer ce code ? Le client sera déconnecté."))clientAction(id,"revoke")}
@@ -190,7 +190,7 @@ $("refresh").addEventListener("click",()=>{loadMe();loadClients();toast("Actuali
 $("g-submit").addEventListener("click",async()=>{
   const b=$("g-submit");b.disabled=true;b.textContent="Génération…";
   const body={qty:+$("g-qty").value||1,name:$("g-name").value.trim()};
-  if($("g-plan").value)body.plan_id=+$("g-plan").value;else{body.gb=+$("g-gb").value||0;body.days=+$("g-days").value||0}
+  if($("g-plan").value)body.plan_id=+$("g-plan").value;else{body.gb=String($("g-gb").value).replace(",",".");body.days=+$("g-days").value||0}
   try{
     const d=await api("/api/reseller/generate",{method:"POST",body:JSON.stringify(body)});
     if(!d.ok){toast(d.error||"Échec","bad");$("g-result").innerHTML="";return}

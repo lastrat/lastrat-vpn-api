@@ -1,5 +1,5 @@
 import { db } from "../../../../lib/supabase.js";
-import { json, bad, mkcode } from "../../../../lib/helpers.js";
+import { json, bad, mkcode, parseGb, addGb } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 import { onlineCounts } from "../../../../lib/device.js";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(req) {
 export async function POST(req) {
   const g = adminGuard(req, bad); if (g) return g;
   let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
-  let gb = Math.max(0, parseInt(b.gb) || 0), days = Math.max(0, parseInt(b.days) || 0), planName = b.plan_name || null, planId = b.plan_id || null;
+  let gb = parseGb(b.gb), days = Math.max(0, parseInt(b.days) || 0), planName = b.plan_name || null, planId = b.plan_id || null;
   if (planId) { const { data: p } = await db.from("plans").select("*").eq("id", planId).maybeSingle(); if (p) { gb = p.gb; days = p.duration_days; planName = p.name; } }
   const qty = Math.min(50, Math.max(1, parseInt(b.qty) || 1));
   const base = {
@@ -72,7 +72,7 @@ export async function PATCH(req) {
         group_id: b.group_id !== undefined ? (b.group_id || null) : c.group_id,
         server_id: b.server_id !== undefined ? (b.server_id || null) : c.server_id,
         server_backup: b.server_backup !== undefined ? (b.server_backup || null) : c.server_backup,
-        gb: b.gb !== undefined ? Math.max(0, parseInt(b.gb) || 0) : c.gb,
+        gb: b.gb !== undefined ? parseGb(b.gb) : c.gb,
         quota_mode: b.mode ?? c.quota_mode, max_devices: b.max_devices !== undefined ? Math.max(1, parseInt(b.max_devices) || 1) : c.max_devices,
         down_mbps: b.down !== undefined ? parseInt(b.down) || 0 : c.down_mbps, up_mbps: b.up !== undefined ? parseInt(b.up) || 0 : c.up_mbps,
         is_global: b.global !== undefined ? !!b.global : c.is_global,
@@ -81,7 +81,7 @@ export async function PATCH(req) {
       if (b.duration === "add") patch.expires_at = new Date((c.expires_at ? new Date(c.expires_at).getTime() : Date.now()) + (parseInt(b.days) || 0) * 86400e3).toISOString();
       if (b.duration === "unlim") patch.expires_at = null;
       break;
-    case "addgo": patch.gb = Number(c.gb || 0) + Math.max(0, parseInt(b.gb) || 0); break;
+    case "addgo": patch.gb = addGb(c.gb, parseGb(b.gb)); break;
     case "extend": patch.expires_at = new Date((c.expires_at ? new Date(c.expires_at).getTime() : Date.now()) + (parseInt(b.days) || 30) * 86400e3).toISOString(); break;
     case "reset": patch.used_bytes = 0; break;
     case "pause": patch.state = "pause"; break;
