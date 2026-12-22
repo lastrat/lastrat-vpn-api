@@ -1,0 +1,32 @@
+-- A exécuter dans Supabase > SQL Editor après le schéma principal.
+-- Colonne JSON `conn` : détails de connexion de chaque serveur, chiffrés par l'API par HWID.
+alter table servers add column if not exists conn jsonb not null default '{}'::jsonb;
+alter table servers add column if not exists country text;
+
+-- Exemple COMPLET (tous les champs du formulaire serveur). Mets ce qui s'applique à ton serveur.
+-- update servers set
+--   carrier = 'orange',          -- Opérateur cible : all | orange | mtn | camtel
+--   country = 'Cameroun',        -- Pays / Localisation
+--   conn = '{
+--     "protocol":"vless",        
+--     "security":"tls",          
+--     "transport":"ws",          
+--     "sni":"mtnplay.com",       
+--     "host_hdr":"mtnplay.com",  
+--     "path":"/ws",              
+--     "uuid":"TON-UUID",         
+--     "flow":"",                 
+--     "encryption":"none",       
+--     "fp":"chrome",             
+--     "alpn":"h2,http/1.1",      
+--     "pbk":"",                  
+--     "sid":"",                  
+--     "pinnedSha256":"",         
+--     "verifyCertName":"",       
+--     "finalmask":"",            
+--     "allowInsecure":false,     
+--     "antiDpi":false,           
+--     "dns":"1.1.1.1",           
+--     "allow_failover":true      
+--   }'::jsonb
+-- where name = 'LS-Server1';

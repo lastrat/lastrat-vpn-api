@@ -1,0 +1,46 @@
+import { db } from "../../../../lib/supabase.js";
+import { json, bad } from "../../../../lib/helpers.js";
+import { adminGuard } from "../../../../lib/admin-auth.js";
+export const dynamic = "force-dynamic";
+
+const row = (b) => ({
+  name: String(b.name || "Serveur").slice(0, 80),
+  host: String(b.host || b.conn?.host || "").trim(),
+  port: parseInt(b.port || b.conn?.port) || 443,
+  uuid: b.uuid || b.conn?.uuid || "",
+  protocol: (b.protocol || b.conn?.protocol || "vless").toUpperCase(),
+  carrier: b.carrier || b.conn?.carrier || "all",
+  country: b.country || b.conn?.country || "",
+  capacity: parseInt(b.capacity) || 50,
+  state: b.state || "actif",
+  is_global: !!b.is_global,
+  conn: b.conn && typeof b.conn === "object" ? b.conn : {},
+});
+
+export async function GET(req) {
+  const g = adminGuard(req, bad); if (g) return g;
+  const { data } = await db.from("servers").select("*").order("id");
+  return json({ ok: true, items: data || [] });
+}
+export async function POST(req) {
+  const g = adminGuard(req, bad); if (g) return g;
+  let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
+  const { data, error } = await db.from("servers").insert(row(b)).select("*").single();
+  if (error) return bad(error.message, 500);
+  return json({ ok: true, server: data });
+}
+export async function PATCH(req) {
+  const g = adminGuard(req, bad); if (g) return g;
+  let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
+  if (!b.id) return bad("id requis");
+  if (b.action === "toggle") { const { data: s } = await db.from("servers").select("state").eq("id", b.id).single(); await db.from("servers").update({ state: s?.state === "actif" ? "panne" : "actif" }).eq("id", b.id); return json({ ok: true }); }
+  const { error } = await db.from("servers").update(row(b)).eq("id", b.id);
+  if (error) return bad(error.message, 500);
+  return json({ ok: true });
+}
+export async function DELETE(req) {
+  const g = adminGuard(req, bad); if (g) return g;
+  const id = new URL(req.url).searchParams.get("id"); if (!id) return bad("id requis");
+  await db.from("servers").delete().eq("id", id);
+  return json({ ok: true });
+}

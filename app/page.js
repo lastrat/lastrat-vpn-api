@@ -1,0 +1,1 @@
+export default function Home() { return (<main style={{fontFamily:"system-ui",padding:40}}><h1>Lastrat VPN · API</h1><p>Service en ligne. Les points d'accès sont sous <code>/api/…</code></p></main>); }

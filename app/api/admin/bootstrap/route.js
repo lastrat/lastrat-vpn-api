@@ -1,0 +1,27 @@
+import { db } from "../../../../lib/supabase.js";
+import { json, bad } from "../../../../lib/helpers.js";
+import { adminGuard } from "../../../../lib/admin-auth.js";
+export const dynamic = "force-dynamic";
+
+// Un seul appel pour charger les tables de référence (sélecteurs, pages Serveurs/Groupes/Forfaits/Paiement).
+export async function GET(req) {
+  const g = adminGuard(req, bad); if (g) return g;
+  const [servers, groups, members, plans, pay, settings] = await Promise.all([
+    db.from("servers").select("*").order("id"),
+    db.from("groups").select("*").order("id"),
+    db.from("group_members").select("group_id,hwid"),
+    db.from("plans").select("*").order("sort_order"),
+    db.from("payment_settings").select("*").eq("id", 1).maybeSingle(),
+    db.from("settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  const mem = members.data || [];
+  const groupsOut = (groups.data || []).map((gr) => ({ ...gr, hwids: mem.filter((m) => m.group_id === gr.id).map((m) => m.hwid) }));
+  return json({
+    ok: true,
+    servers: servers.data || [],
+    groups: groupsOut,
+    plans: plans.data || [],
+    payment: pay.data || null,
+    settings: settings.data || null,
+  });
+}
