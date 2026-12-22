@@ -18,17 +18,20 @@ export async function POST(req) {
   const { data: gm } = await db.from("group_members").select("group_id").eq("hwid", hwid);
   const groupIds = (gm || []).map(g => g.group_id);
 
-  // 3. configs visibles par cet appareil
-  let q = db.from("configs").select("*").in("state", ["actif", "pause"]);
-  const ors = [`hwid.eq.${hwid}`, `is_global.eq.true`];
-  if (groupIds.length) ors.push(`group_id.in.(${groupIds.join(",")})`);
-  q = q.or(ors.join(","));
-  const { data: cfgs } = await q;
+  // 3. configs visibles par cet appareil (requêtes paramétrées : pas de HWID dans un filtre texte)
+  const vis = ["actif", "pause"];
+  const qs = [
+    db.from("configs").select("*").in("state", vis).eq("hwid", hwid),
+    db.from("configs").select("*").in("state", vis).eq("is_global", true),
+  ];
+  if (groupIds.length) qs.push(db.from("configs").select("*").in("state", vis).in("group_id", groupIds));
+  const seen = new Set(), cfgs = [];
+  for (const r of await Promise.all(qs)) for (const c of r.data || []) if (!seen.has(c.id)) { seen.add(c.id); cfgs.push(c); }
 
   // 4. serveurs
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
   const srv = servers || [];
-  // Chaque config assignée porte son propre blob (déchiffre en { configs:[uneConfig] }).
+  // Chaque config assignée porte son propre blob (config à plat + configs:[config]).
   const assigned_configs = (cfgs || []).map(c => ({ cid: c.id, rev: c.rev || 1, blob: configBlob(c, srv, hwid) }));
 
   // 5. réglages + mise à jour + paiement

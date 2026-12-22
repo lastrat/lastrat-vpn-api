@@ -27,18 +27,21 @@ export async function POST(req) {
   if (Number(r.credit_gb) < need) return bad(`Crédit insuffisant : ${need} Go requis, ${r.credit_gb} Go disponibles`, 402);
   if (r.max_codes > 0 && r.codes_sold + qty > r.max_codes) return bad("Limite de codes atteinte", 402);
 
-  const creditLeft = Number(r.credit_gb) - need;
   const created = [];
   for (let i = 0; i < qty; i++) {
-    const { data: row } = await db.from("configs").insert({
+    const { data: row, error } = await db.from("configs").insert({
       code: mkcode(), client_name: qty > 1 ? `${name} ${i + 1}` : name,
       plan_id: planId, plan_name: planName, gb, used_bytes: 0, quota_mode: "commun",
       state: "actif", rev: 1, reseller_id: r.id,
-      expires_at: new Date(Date.now() + days * 86400e3).toISOString(),
+      // 0 jour = sans expiration (sinon le code serait expiré dès sa création)
+      expires_at: days > 0 ? new Date(Date.now() + days * 86400e3).toISOString() : null,
     }).select("id,code,client_name,gb").single();
+    if (error || !row) break;
     created.push(row);
   }
-  // Débit du crédit + compteur
-  await db.from("resellers").update({ credit_gb: creditLeft, codes_sold: r.codes_sold + qty }).eq("id", r.id);
+  if (!created.length) return bad("Création du code impossible, réessayez", 500);
+  // Débit du crédit + compteur : uniquement pour les codes réellement créés.
+  const creditLeft = Number(r.credit_gb) - gb * created.length;
+  await db.from("resellers").update({ credit_gb: creditLeft, codes_sold: r.codes_sold + created.length }).eq("id", r.id);
   return json({ ok: true, created, credit_left: creditLeft });
 }

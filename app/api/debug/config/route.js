@@ -1,45 +1,27 @@
-// Diagnostic temporaire : montre ce que l'app reçoit pour un code donné,
-// SANS exposer de secret (host masqué, UUID réduit à présent/absent). À supprimer après.
+// Diagnostic (ADMIN uniquement) : montre ce que l'app reçoit pour un code donné,
+// secrets masqués (host et UUID réduits). GET /api/debug/config?code=BLK-USER-...
 import { db } from "../../../../lib/supabase.js";
-import { json, serverConn, configBlob } from "../../../../lib/helpers.js";
-import { decryptBlob } from "../../../../lib/crypto.js";
+import { json, bad, configEntry } from "../../../../lib/helpers.js";
+import { adminGuard } from "../../../../lib/admin-auth.js";
 export const dynamic = "force-dynamic";
 
 const mask = (s) => { s = String(s || ""); if (!s) return "(vide)"; return s.length <= 4 ? "•".repeat(s.length) : s.slice(0, 2) + "•".repeat(Math.max(1, s.length - 4)) + s.slice(-2); };
+const view = (e) => e && ({
+  nom: e.name, protocole: e.protocol, host: mask(e.host), port: e.port, uuid_present: !!e.uuid,
+  transport: e.transport, security: e.security, sni: e.sni || "(vide)", host_hdr: e.host_hdr || "(vide)",
+  path: e.path, allowInsecure: e.allowInsecure, fp: e.fp, alpn: e.alpn || "(défaut)",
+});
 
 export async function GET(req) {
-  const u = new URL(req.url);
-  const code = (u.searchParams.get("code") || "").toUpperCase();
-  const hwid = u.searchParams.get("hwid") || "";
-
+  const g = adminGuard(req, bad); if (g) return g;
+  const code = (new URL(req.url).searchParams.get("code") || "").trim().toUpperCase();
   const { data: servers } = await db.from("servers").select("*");
   const active = (servers || []).filter(s => s.state === "actif");
-  const { data: cfg } = await db.from("configs").select("*").eq("code", code).maybeSingle();
-
-  // Simule EXACTEMENT la réponse /api/redeem avec le code déployé
-  let redeem_contient_blob = false, blob_cles_racine = null, cid_present = false, cid_valeur = null, endpoint_principal = null;
-  if (cfg) {
-    const blob = configBlob(cfg, active, hwid);
-    const resp = { ok: true, blob };
-    redeem_contient_blob = Object.prototype.hasOwnProperty.call(resp, "blob");
-    try {
-      const dec = decryptBlob(blob, hwid);
-      blob_cles_racine = Object.keys(dec);
-      cid_present = Object.prototype.hasOwnProperty.call(dec, "cid"); cid_valeur = dec.cid;
-      const e0 = dec.servers && dec.servers[0];
-      if (e0) endpoint_principal = { protocole: e0.protocol, host: mask(e0.host), port: e0.port, uuid_present: !!e0.uuid, transport: e0.transport, security: e0.security, sni: e0.sni, path: e0.path, host_hdr: e0.host_hdr || "(vide)", encryption: e0.encryption, flow: e0.flow || "(vide)", fp: e0.fp, alpn: e0.alpn || "(vide)", allowInsecure: e0.allowInsecure };
-    } catch (e) { blob_cles_racine = "erreur déchiffrement: " + e.message; }
-  }
-
+  const { data: cfg } = code ? await db.from("configs").select("*").eq("code", code).maybeSingle() : { data: null };
+  const e = cfg ? configEntry(cfg, active, cfg.hwid || "") : null;
   return json({
-    ok: true,
-    serveurs_actifs: active.length,
-    config_trouvee: !!cfg,
-    config_etat: cfg?.state, config_hwid: cfg?.hwid,
-    // >>> l'info clé : la réponse redeem contient-elle "blob" à la racine ?
-    redeem_contient_blob,
-    blob_cles_racine,     // doit contenir "cid","servers"...
-    cid_present, cid_valeur,  // cid_present doit être true
-    endpoint_principal,
+    ok: true, serveurs_total: (servers || []).length, serveurs_actifs: active.length,
+    config: cfg ? { trouvee: true, etat: cfg.state, hwid_lie: !!cfg.hwid, server_id: cfg.server_id, server_backup: cfg.server_backup, gb: cfg.gb, expire: cfg.expires_at } : { trouvee: false },
+    serveur_principal: view(e?.servers?.[0]), serveur_secours: view(e?.servers?.[1]),
   });
 }

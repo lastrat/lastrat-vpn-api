@@ -741,7 +741,7 @@ pages.servers = () => {
     <td><span class="tag t-info">${esc((s.conn?.protocol || s.proto || '').toUpperCase())}</span></td>
     <td class="num"><span class="b" style="color:var(--ac)">${s.online}</span> <span class="mut">/ ${s.cap}</span></td>
     <td>${s.state === 'actif' ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-bad">Panne</span>'}</td>
-    <td><div class="row gap6"><button class="btn sm ghost">Tester</button><button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
+    <td><div class="row gap6"><button class="btn sm ghost" data-test-srv="${s.id}">Tester</button><button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
   </tr>`).join('');
   return `<div class="page-head"><div><h1>Serveurs VPN</h1><p>Vos nœuds SSH / WebSocket / TLS utilisés pour chiffrer les profils clients.</p></div>
     <div class="row gap8"><button class="btn sm ghost" id="test-all">${ic('pulse', 'i16')}Tester tous</button><button class="btn pri" id="new-srv">${ic('plus', 'i18')}Ajouter un serveur</button></div></div>
@@ -896,7 +896,8 @@ function wire(id) {
     ]); }));
   }
   if (id === 'servers') {
-    $('#test-all')?.addEventListener('click', () => toast('Test des serveurs…', 'ok'));
+    $('#test-all')?.addEventListener('click', () => testServers({ all: true }));
+    document.querySelectorAll('[data-test-srv]').forEach(b => b.addEventListener('click', () => testServers({ id: +b.dataset.testSrv })));
     $('#new-srv')?.addEventListener('click', () => { openServerModal(null); });
     document.querySelectorAll('[data-edit-srv]').forEach(b => b.addEventListener('click', () => openServerModal(store.servers.find(s => s.id == b.dataset.editSrv))));
   }
@@ -937,6 +938,8 @@ function srvParseRaw() {
   const pick = re => { const m = raw.match(re); return m ? m[1].trim() : ''; };
   const set = (id, v) => { const e = $('#' + id); if (e && v !== undefined && v !== null && v !== '') e.value = v; };
   const setP = p => { $('#sv-protocol').value = p; applyServerProto(); };
+  const setChk = (id, on) => { const e = $('#' + id); if (e) e.checked = !!on; };
+  const insecure = sp => sp.allowInsecure === '1' || sp.allowInsecure === 'true' || sp.insecure === '1' || sp.insecure === 'true';
   const q = s => { const o = {}; if (s && s.startsWith('?')) new URLSearchParams(s.slice(1)).forEach((v, k) => o[k] = v); return o; };
   try {
     if (/\[Interface\]/i.test(raw) && /PrivateKey\s*=/i.test(raw)) {
@@ -944,15 +947,34 @@ function srvParseRaw() {
       const ep = pick(/Endpoint\s*=\s*([^\r\n]+)/i).match(/^([^:]+):(\d+)/); if (ep) { set('sv-host', ep[1]); set('sv-port', ep[2]); } msg.textContent = '\u2705 WireGuard rempli'; return;
     }
     let m;
-    if ((m = raw.match(/^(?:hy2|hysteria2):\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('hysteria2'); set('sv-v2pass', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); msg.textContent = '\u2705 Hysteria2 rempli'; return; }
+    if ((m = raw.match(/^(?:hy2|hysteria2):\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('hysteria2'); set('sv-v2pass', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); setChk('sv-insecure', insecure(sp)); msg.textContent = '\u2705 Hysteria2 rempli'; return; }
     if ((m = raw.match(/^(socks5?|https?):\/\/(?:([^:@\s]+):([^@\s]+)@)?([^:\s\/?#]+):(\d+)/i))) { const pn = m[1].toLowerCase().startsWith('http') ? 'http' : 'socks'; setP(pn); set('sv-proxy-user', m[2] ? decodeURIComponent(m[2]) : ''); set('sv-proxy-pass', m[3] ? decodeURIComponent(m[3]) : ''); set('sv-host', m[4]); set('sv-port', m[5]); msg.textContent = '\u2705 ' + pn.toUpperCase() + ' rempli'; return; }
-    if ((m = raw.match(/^vmess:\/\/([A-Za-z0-9+/=_-]+)/i))) { let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; const j = JSON.parse(decodeURIComponent(escape(atob(b)))); setP('vmess'); set('sv-name', j.ps); set('sv-host', j.add); set('sv-port', j.port || '443'); set('sv-uuid', j.id); if (j.aid !== undefined) set('sv-aid', String(j.aid)); set('sv-encryption', j.scy || 'auto'); set('sv-host_hdr', j.host); set('sv-sni', j.sni || j.host); if (j.net) set('sv-transport', j.net === 'tcp' ? 'raw' : j.net); set('sv-sec', j.tls === 'tls' ? 'tls' : 'none'); set('sv-path', j.path); applyServerProto(); msg.textContent = '\u2705 VMess rempli'; return; }
-    if ((m = raw.match(/^trojan:\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('trojan'); set('sv-v2pass', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); set('sv-host_hdr', sp.host); set('sv-path', sp.path); set('sv-fp', sp.fp); if (sp.type) set('sv-transport', sp.type === 'tcp' ? 'raw' : sp.type); if (sp.security) set('sv-sec', sp.security); applyServerProto(); msg.textContent = '\u2705 Trojan rempli'; return; }
+    if ((m = raw.match(/^vmess:\/\/([A-Za-z0-9+/=_-]+)/i))) { let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; const j = JSON.parse(decodeURIComponent(escape(atob(b)))); setP('vmess'); set('sv-name', j.ps); set('sv-host', j.add); set('sv-port', j.port || '443'); set('sv-uuid', j.id); if (j.aid !== undefined) set('sv-aid', String(j.aid)); set('sv-encryption', j.scy || 'auto'); set('sv-host_hdr', j.host); set('sv-sni', j.sni || j.host); if (j.net) set('sv-transport', j.net === 'tcp' ? 'raw' : j.net); set('sv-sec', j.tls === 'tls' ? 'tls' : 'none'); set('sv-path', j.path); set('sv-fp', j.fp); set('sv-alpn', j.alpn); setChk('sv-insecure', j.allowInsecure === true || j.allowInsecure === 1 || j.allowInsecure === '1'); applyServerProto(); msg.textContent = '\u2705 VMess rempli'; return; }
+    if ((m = raw.match(/^trojan:\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('trojan'); set('sv-v2pass', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); set('sv-host_hdr', sp.host); set('sv-path', sp.path); set('sv-fp', sp.fp); if (sp.type) set('sv-transport', sp.type === 'tcp' ? 'raw' : sp.type); if (sp.security) set('sv-sec', sp.security.toLowerCase()); set('sv-alpn', sp.alpn); setChk('sv-insecure', insecure(sp)); applyServerProto(); msg.textContent = '\u2705 Trojan rempli'; return; }
     if ((m = raw.match(/^ss:\/\/([^\s#]+)(?:#([^\s]*))?/i))) { setP('shadowsocks'); const body = m[1]; if (m[2]) set('sv-name', decodeURIComponent(m[2]).replace(/_/g, ' ')); let ui = '', hp = ''; if (body.includes('@')) { const pts = body.split('@'); ui = atob(decodeURIComponent(pts[0])); hp = pts[1].split('?')[0]; } else { const d = atob(body), ai = d.lastIndexOf('@'); ui = d.slice(0, ai); hp = d.slice(ai + 1); } const ci = ui.indexOf(':'); if (ci >= 0) { set('sv-method', ui.slice(0, ci)); set('sv-v2pass', ui.slice(ci + 1)); } const mh = hp.match(/^([^:]+):(\d+)/); if (mh) { set('sv-host', mh[1]); set('sv-port', mh[2]); } msg.textContent = '\u2705 Shadowsocks rempli'; return; }
-    if ((m = raw.match(/^vless:\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('vless'); set('sv-uuid', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); if (sp.type) set('sv-transport', sp.type === 'tcp' ? 'raw' : sp.type); if (sp.security) set('sv-sec', sp.security); set('sv-path', sp.path); set('sv-host_hdr', sp.host); set('sv-flow', sp.flow); set('sv-pbk', sp.pbk); set('sv-sid', sp.sid); set('sv-fp', sp.fp); set('sv-alpn', sp.alpn); applyServerProto(); msg.textContent = '\u2705 VLESS rempli'; return; }
+    if ((m = raw.match(/^vless:\/\/([^@\s]+)@([^:\s\/?#]+):(\d+)([^\s]*)/i))) { setP('vless'); set('sv-uuid', decodeURIComponent(m[1])); set('sv-host', m[2]); set('sv-port', m[3]); const h = m[4] || '', hi = h.indexOf('#'); if (hi >= 0) set('sv-name', decodeURIComponent(h.slice(hi + 1)).replace(/_/g, ' ')); const sp = q(hi >= 0 ? h.slice(0, hi) : h); set('sv-sni', sp.sni); if (sp.type) set('sv-transport', sp.type.toLowerCase() === 'tcp' ? 'raw' : sp.type.toLowerCase()); if (sp.security) set('sv-sec', sp.security.toLowerCase()); set('sv-encryption', sp.encryption || 'none'); set('sv-path', sp.path || sp.serviceName); set('sv-host_hdr', sp.host); set('sv-flow', sp.flow); set('sv-pbk', sp.pbk); set('sv-sid', sp.sid); set('sv-spx', sp.spx); set('sv-fp', sp.fp); set('sv-alpn', sp.alpn); set('sv-finalmask', sp.fm); setChk('sv-insecure', insecure(sp)); applyServerProto(); msg.textContent = '\u2705 VLESS rempli' + (insecure(sp) ? ' (Allow Insecure activé)' : ''); return; }
     setP('ssh'); set('sv-host', pick(/(?:IP\/HOST|HOST|IP)\s*:\s*([^\r\n]+)/i)); set('sv-port', pick(/PORT\s*:\s*(\d+)/i)); set('sv-user', pick(/USER(?:NAME)?\s*:\s*([^\r\n]+)/i)); set('sv-pass', pick(/PASS(?:WORD)?\s*:\s*([^\r\n]+)/i)); set('sv-sni', pick(/SNI\s*:\s*([^\r\n]+)/i));
     const rm = raw.match(/([a-zA-Z0-9.-]+):(\d+)@([^:\s]+):([^\s,]+)/); if (rm) { set('sv-host', rm[1]); set('sv-port', rm[2]); set('sv-user', rm[3]); set('sv-pass', rm[4]); } msg.textContent = '\u2705 SSH rempli';
   } catch (e) { msg.textContent = 'Format non reconnu.'; }
+}
+const PROBE_STEPS = { tcp: 'Connexion TCP', tls: 'Poignée TLS (SNI)', websocket: 'Upgrade WebSocket (Host + path)', transport: 'Transport', vless: 'Tunnel VLESS (UUID)', trojan: 'Tunnel Trojan' };
+function probeHtml(r) {
+  if (!r) return '';
+  const head = r.ok
+    ? `<div class="b" style="color:var(--ac)">${ic('check', 'i16')} ${r.level === 'tunnel' ? 'Serveur opérationnel : le tunnel fonctionne de bout en bout' : 'Serveur joignable'}${r.latency_ms ? ` · ${r.latency_ms} ms` : ''}</div>`
+    : `<div class="b" style="color:var(--bad,#ff6b6b)">${ic('x', 'i16')} ${esc(r.error || 'Échec du test')}</div>`;
+  const steps = (r.steps || []).map(s => `<div class="xs" style="margin-top:4px"><span style="color:${s.ok ? 'var(--ac)' : 'var(--bad,#ff6b6b)'}">${s.ok ? '✔' : '✖'}</span> ${esc(PROBE_STEPS[s.step] || s.step)}${s.ms ? ` <span class="mut">(${s.ms} ms)</span>` : ''}<div class="mut" style="margin-left:16px;word-break:break-all">${esc(s.info || '')}</div></div>`).join('');
+  return `<div style="border:1px solid var(--line,#333);border-radius:12px;padding:10px 12px">${head}${steps}</div>`;
+}
+async function testServers(body) {
+  if (!LIVE) { toast('Test disponible uniquement en mode connecté', 'bad'); return; }
+  toast(body.all ? 'Test de tous les serveurs…' : 'Test du serveur…', 'ok');
+  try {
+    const r = await api.post('/api/admin/servers/test', body);
+    const list = r.results || [r.result];
+    openModal(`<div class="modal-h"><h3>Résultat du test</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div>
+      <div class="modal-b">${list.length ? list.map(x => `<div style="margin-bottom:12px"><div class="b sm" style="margin-bottom:6px">${esc(x.name || 'Serveur')}</div>${probeHtml(x)}</div>`).join('') : '<div class="empty">Aucun serveur.</div>'}</div>`);
+  } catch (e) { if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); }
 }
 function openServerModal(srv) {
   const s = srv || {}, c = s.conn || {};
@@ -1006,6 +1028,7 @@ function openServerModal(srv) {
       <div class="full" style="display:flex;gap:18px;flex-wrap:wrap">${chk('sv-insecure', '🔓 Allow Insecure (TLS)', c.allowInsecure)}${chk('sv-antidpi', '🛡️ Anti-DPI Fragment', c.antiDpi)}</div>
       ${chk('sv-failover', '🔄 Autoriser le basculement automatique des clients si ce serveur tombe en panne', s.failover !== false)}
     </div>
+    <div id="sv-test-res" style="margin-top:14px"></div>
     <div class="row gap8" style="margin-top:16px"><button class="btn grow" id="sv-test">${ic('pulse', 'i18')}Tester la config</button><button class="btn pri grow" id="sv-save">${srv ? 'Enregistrer' : 'Enregistrer le serveur'}</button></div>
   </div>`);
   setTimeout(() => {
@@ -1013,14 +1036,28 @@ function openServerModal(srv) {
     $('#sv-protocol').addEventListener('change', applyServerProto);
     $('#sv-sec').addEventListener('change', applyServerProto);
     $('#sv-raw-btn').addEventListener('click', srvParseRaw);
-    $('#sv-test').addEventListener('click', () => toast('Test du serveur en cours…', 'ok'));
-    $('#sv-save').addEventListener('click', () => {
-      const g = i => { const e = $('#' + i); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
+    const g = i => { const e = $('#' + i); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
+    const readForm = () => {
       const p = g('sv-protocol');
       const isProxy = p === 'socks' || p === 'http';
       const conn = { protocol: p, uuid: g('sv-uuid'), alterId: +g('sv-aid') || 0, encryption: g('sv-encryption'), flow: g('sv-flow'), transport: g('sv-transport'), security: g('sv-sec'), host_hdr: g('sv-host_hdr'), path: g('sv-path'), sni: g('sv-sni'), fp: g('sv-fp'), alpn: g('sv-alpn'), pbk: g('sv-pbk'), sid: g('sv-sid'), spx: g('sv-spx'), pinnedSha256: g('sv-pinned'), verifyCertName: g('sv-verify'), finalmask: g('sv-finalmask'), method: g('sv-method'), mode: g('sv-mode'), payload: g('sv-payload'), dns: g('sv-dns'), allowInsecure: g('sv-insecure'), antiDpi: g('sv-antidpi'), wgPriv: g('sv-wg-priv'), wgPub: g('sv-wg-pub'), wgAddr: g('sv-wg-addr'), user: isProxy ? g('sv-proxy-user') : g('sv-user'), pass: isProxy ? g('sv-proxy-pass') : (p === 'ssh' ? g('sv-pass') : g('sv-v2pass')) };
-      const failover = g('sv-failover');
-      conn.allow_failover = !!failover; conn.carrier = g('sv-carrier'); conn.country = g('sv-country');
+      conn.allow_failover = !!g('sv-failover'); conn.carrier = g('sv-carrier'); conn.country = g('sv-country');
+      return { p, conn, host: g('sv-host'), port: +g('sv-port') || 443 };
+    };
+    $('#sv-test').addEventListener('click', async () => {
+      const f = readForm(), box = $('#sv-test-res'), btn = $('#sv-test');
+      if (!f.host) { box.innerHTML = probeHtml({ ok: false, error: 'Renseignez l\u2019hôte du serveur.', steps: [] }); return; }
+      if (!LIVE) { toast('Test disponible uniquement en mode connecté', 'bad'); return; }
+      btn.disabled = true; box.innerHTML = '<div class="sm mut">Test en cours (TCP → TLS → WebSocket → tunnel)…</div>';
+      try { const r = await api.post('/api/admin/servers/test', { host: f.host, port: f.port, protocol: f.p, uuid: f.conn.uuid, conn: f.conn }); box.innerHTML = probeHtml(r.result); }
+      catch (e) { if (e.message !== 'auth') box.innerHTML = probeHtml({ ok: false, error: e.message, steps: [] }); }
+      finally { btn.disabled = false; }
+    });
+    $('#sv-save').addEventListener('click', () => {
+      const { p, conn } = readForm();
+      const failover = conn.allow_failover;
+      if (!g('sv-host')) { toast('L\u2019hôte du serveur est obligatoire', 'bad'); return; }
+      if ((p === 'vless' || p === 'vmess') && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(conn.uuid)) { toast('UUID invalide (format xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)', 'bad'); return; }
       if (LIVE) {
         const payload = { name: g('sv-name') || 'Serveur', host: g('sv-host'), port: +g('sv-port') || 443, carrier: g('sv-carrier'), country: g('sv-country'), protocol: p, uuid: conn.uuid, is_global: srv ? srv.is_global : false, state: srv ? srv.state : 'actif', capacity: srv ? srv.cap : 50, conn };
         act(srv ? api.patch('/api/admin/servers', { id: srv.id, ...payload }) : api.post('/api/admin/servers', payload), 'Serveur enregistré');
