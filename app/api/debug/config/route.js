@@ -6,10 +6,12 @@ import { adminGuard } from "../../../../lib/admin-auth.js";
 export const dynamic = "force-dynamic";
 
 const mask = (s) => { s = String(s || ""); if (!s) return "(vide)"; return s.length <= 4 ? "•".repeat(s.length) : s.slice(0, 2) + "•".repeat(Math.max(1, s.length - 4)) + s.slice(-2); };
+// Lit l'endpoint comme le moteur de l'app : racine (protocol, host, port, sni) + sous-objet "vless".
 const view = (e) => e && ({
-  nom: e.name, protocole: e.protocol, host: mask(e.host), port: e.port, uuid_present: !!e.uuid,
-  transport: e.transport, security: e.security, sni: e.sni || "(vide)", host_hdr: e.host_hdr || "(vide)",
-  path: e.path, allowInsecure: e.allowInsecure, fp: e.fp, alpn: e.alpn || "(défaut)",
+  nom: e.name, protocole: e.protocol, host: mask(e.host), port: e.port, sni: e.sni || "(vide → host)",
+  uuid_present: !!(e.vless?.uuid || e.user), transport: e.vless?.transport, security: e.vless?.security,
+  host_hdr: e.vless?.host_hdr || "(vide → SNI)", path: e.vless?.path, allowInsecure: e.vless?.allowInsecure,
+  fp: e.vless?.fp, alpn: e.vless?.alpn || "(défaut)", operateur: e.carrier,
 });
 
 export async function GET(req) {

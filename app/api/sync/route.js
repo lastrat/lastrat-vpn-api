@@ -1,34 +1,78 @@
 import { db } from "../../../lib/supabase.js";
-import { json, bad } from "../../../lib/helpers.js";
+import { json, bad, assignedItem, configBlob, effState } from "../../../lib/helpers.js";
+import { visibleConfigs, blockedResponse, deviceQuota } from "../../../lib/device.js";
 export const dynamic = "force-dynamic";
 
+// Requête de l'app (MainActivity.doSync), toutes les ~30 s :
+//   { hwid, platform, version, cid: config active (0 si aucune), cids: [toutes ses configs],
+//     revs: { "<cid>": rev }, used: OCTETS CONSOMMÉS DEPUIS LE DERNIER SYNC (delta), connected, device }
+// Réponse lue par l'app :
+//   force_disconnect / HTTP 403 → coupe le VPN
+//   assigned_configs [{cid, rev, state, used, blob}] → nouvelles configs
+//   codes { "<cid>": blob } + revs { "<cid>": rev } → configs modifiées (l'app rebascule si c'est l'active)
+//   states { "<cid>": état }, quotas { "<cid>": { used_bytes } }, total_bytes, left_bytes, announcement, socials
 export async function POST(req) {
   let body; try { body = await req.json(); } catch { return bad("JSON invalide"); }
   const hwid = String(body.hwid || "").trim();
   if (!hwid) return bad("hwid requis");
 
-  // Enregistre la consommation remontée par l'app, par config.
-  // Seules les configs liées à CET appareil sont modifiables ; la conso ne fait que croître.
-  const quotas = Array.isArray(body.quotas) ? body.quotas : [];
-  for (const q of quotas) {
-    const used = Number(q?.used);
-    if (q && q.cid != null && Number.isFinite(used) && used >= 0) {
-      await db.from("configs").update({ used_bytes: Math.floor(used) }).eq("id", q.cid).eq("hwid", hwid).lt("used_bytes", Math.floor(used));
+  const { data: dev } = await db.from("devices").select("*").eq("hwid", hwid).maybeSingle();
+  const blocked = blockedResponse(dev); if (blocked) return blocked;
+
+  const activeCid = Number(body.cid) || 0;
+  const delta = Math.max(0, Math.floor(Number(body.used) || 0));
+  const appCids = new Set((Array.isArray(body.cids) ? body.cids : []).map(Number).filter(Boolean));
+  const appRevs = body.revs && typeof body.revs === "object" ? body.revs : {};
+
+  // 1. Conso : ajoutée à la config active si elle appartient à cet appareil.
+  if (activeCid && delta > 0) {
+    const { data: c } = await db.from("configs").select("id,hwid,used_bytes").eq("id", activeCid).maybeSingle();
+    if (c && c.hwid === hwid) await db.from("configs").update({ used_bytes: Number(c.used_bytes || 0) + delta }).eq("id", c.id);
+  }
+  await db.from("devices").upsert({
+    hwid, last_seen: new Date().toISOString(),
+    ...(body.device ? { model: String(body.device).slice(0, 80) } : {}),
+    total_bytes: Number(dev?.total_bytes || 0) + delta,
+  }, { onConflict: "hwid" });
+
+  // 2. Configs visibles (y compris en pause / expirées / révoquées que l'app possède déjà, pour l'état)
+  const visible = await visibleConfigs(hwid);
+  const visIds = new Set(visible.map(c => c.id));
+  const knownIds = [...appCids].filter(id => !visIds.has(id));
+  const { data: known } = knownIds.length ? await db.from("configs").select("*").in("id", knownIds) : { data: [] };
+  const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
+  const srv = servers || [];
+
+  const assigned_configs = [], codes = {}, revs = {}, states = {}, quotas = {};
+  for (const c of [...visible, ...(known || [])]) {
+    const st = effState(c);
+    const owned = visIds.has(c.id) || c.hwid === hwid;
+    if (appCids.has(c.id)) {
+      states[c.id] = owned ? st : "revoque";
+      quotas[c.id] = { used_bytes: Number(c.used_bytes || 0) };
+      // Config modifiée côté panneau (rev différente) → nouveau blob
+      if (owned && srv.length && Number(appRevs[c.id] || 0) !== Number(c.rev || 1)) { codes[c.id] = configBlob(c, srv, hwid); revs[c.id] = c.rev || 1; }
+    } else if (visIds.has(c.id) && srv.length) {
+      assigned_configs.push(assignedItem(c, srv, hwid));
     }
   }
-  if (body.device) await db.from("devices").update({ model: String(body.device), last_seen: new Date().toISOString(), total_bytes: Number(body.used_bytes || 0) }).eq("hwid", hwid);
 
-  // Contrôle serveur : états à jour + déconnexion forcée si une config active est coupée.
-  const cids = Array.isArray(body.cids) ? body.cids : [];
-  const { data: rows } = cids.length ? await db.from("configs").select("id,state,rev,used_bytes,gb,expires_at").in("id", cids) : { data: [] };
-  const states = {}, quotasOut = {}, revs = {};
-  let force = false;
-  for (const r of rows || []) {
-    states[r.id] = r.state; revs[r.id] = r.rev; quotasOut[r.id] = Number(r.used_bytes || 0);
-    const over = r.gb > 0 && Number(r.used_bytes || 0) >= r.gb * 1073741824;
-    const expired = !!r.expires_at && new Date(r.expires_at).getTime() <= Date.now();
-    if (expired && r.state === "actif") states[r.id] = "expire";
-    if (states[r.id] !== "actif" || over) force = true;
+  // 3. Déconnexion forcée : uniquement selon la config ACTIVE (une config locale de l'app n'est pas en base).
+  let force = false, reason = "";
+  const act = [...visible, ...(known || [])].find(c => c.id === activeCid);
+  if (act && body.connected !== false) {
+    const st = states[act.id] || effState(act);
+    const over = Number(act.gb) > 0 && Number(act.used_bytes || 0) + delta >= Number(act.gb) * 1073741824;
+    if (st !== "actif") { force = true; reason = st === "expire" ? "Abonnement expiré" : st === "pause" ? "Abonnement en pause" : "Abonnement révoqué"; }
+    else if (over) { force = true; reason = "Quota épuisé pour cette configuration"; }
   }
-  return json({ ok: true, force_disconnect: force, states, quotas: quotasOut, revs });
+  if (force) return json({ ok: true, force_disconnect: true, error: reason, states, quotas });
+
+  const { data: settings } = await db.from("settings").select("announcement,socials").eq("id", 1).maybeSingle();
+  return json({
+    ok: true, force_disconnect: false, assigned_configs, codes, revs, states, quotas,
+    ...deviceQuota(visible, hwid),
+    announcement: settings?.announcement || "", device_message: dev?.note || "",
+    socials: settings?.socials || {},
+  });
 }

@@ -17,6 +17,15 @@ const row = (b) => ({
   conn: b.conn && typeof b.conn === "object" ? b.conn : {},
 });
 
+// Un serveur a changé : on incrémente la rev des configs en service pour que les apps
+// reçoivent le nouveau blob au prochain sync (et rebasculent si c'est la config active).
+async function bumpConfigs() {
+  const { data } = await db.from("configs").select("id,rev").in("state", ["actif", "pause"]);
+  const rows = data || [];
+  for (let i = 0; i < rows.length; i += 25)
+    await Promise.all(rows.slice(i, i + 25).map(c => db.from("configs").update({ rev: Number(c.rev || 1) + 1 }).eq("id", c.id)));
+}
+
 export async function GET(req) {
   const g = adminGuard(req, bad); if (g) return g;
   const { data } = await db.from("servers").select("*").order("id");
@@ -27,20 +36,23 @@ export async function POST(req) {
   let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
   const { data, error } = await db.from("servers").insert(row(b)).select("*").single();
   if (error) return bad(error.message, 500);
+  await bumpConfigs();
   return json({ ok: true, server: data });
 }
 export async function PATCH(req) {
   const g = adminGuard(req, bad); if (g) return g;
   let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
   if (!b.id) return bad("id requis");
-  if (b.action === "toggle") { const { data: s } = await db.from("servers").select("state").eq("id", b.id).single(); await db.from("servers").update({ state: s?.state === "actif" ? "panne" : "actif" }).eq("id", b.id); return json({ ok: true }); }
+  if (b.action === "toggle") { const { data: s } = await db.from("servers").select("state").eq("id", b.id).single(); await db.from("servers").update({ state: s?.state === "actif" ? "panne" : "actif" }).eq("id", b.id); await bumpConfigs(); return json({ ok: true }); }
   const { error } = await db.from("servers").update(row(b)).eq("id", b.id);
   if (error) return bad(error.message, 500);
+  await bumpConfigs();
   return json({ ok: true });
 }
 export async function DELETE(req) {
   const g = adminGuard(req, bad); if (g) return g;
   const id = new URL(req.url).searchParams.get("id"); if (!id) return bad("id requis");
   await db.from("servers").delete().eq("id", id);
+  await bumpConfigs();
   return json({ ok: true });
 }
