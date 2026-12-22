@@ -29,11 +29,15 @@ export async function POST(req) {
     const { data: c } = await db.from("configs").select("id,hwid,used_bytes").eq("id", activeCid).maybeSingle();
     if (c && c.hwid === hwid) await db.from("configs").update({ used_bytes: Number(c.used_bytes || 0) + delta }).eq("id", c.id);
   }
-  await db.from("devices").upsert({
+  const devRow = {
     hwid, last_seen: new Date().toISOString(),
     ...(body.device ? { model: String(body.device).slice(0, 80) } : {}),
     total_bytes: Number(dev?.total_bytes || 0) + delta,
-  }, { onConflict: "hwid" });
+  };
+  // État en direct (migration 005) : config active + VPN allumé → compteur "connectés" du panneau.
+  const live = { active_cid: activeCid || null, vpn_on: body.connected === true };
+  const { error: upErr } = await db.from("devices").upsert({ ...devRow, ...live }, { onConflict: "hwid" });
+  if (upErr) await db.from("devices").upsert(devRow, { onConflict: "hwid" }); // colonnes absentes : on garde le reste
 
   // 2. Configs visibles (y compris en pause / expirées / révoquées que l'app possède déjà, pour l'état)
   const visible = await visibleConfigs(hwid);

@@ -16,7 +16,7 @@ export async function GET(req) {
   let query = db.from("devices").select("*", { count: "exact" });
   if (filter === "banned") query = query.eq("banned", true);
   if (filter === "suspended") query = query.eq("suspended", true);
-  if (filter === "online") query = query.gte("last_seen", new Date(Date.now() - FIVE_MIN).toISOString()).eq("banned", false);
+  if (filter === "online") query = query.gte("last_seen", new Date(Date.now() - FIVE_MIN).toISOString()).eq("banned", false).eq("vpn_on", true);
   if (q) query = query.or(`hwid.ilike.%${q}%,model.ilike.%${q}%,note.ilike.%${q}%,promo.ilike.%${q}%`);
   query = query.order("last_seen", { ascending: false, nullsFirst: false }).range(page * size, page * size + size - 1);
   const { data: devs, count } = await query;
@@ -34,7 +34,9 @@ export async function GET(req) {
     return {
       hwid: d.hwid, model: d.model || "", label: d.label || "", note: d.note || "", promo: d.promo || "",
       banned: !!d.banned, suspended: !!d.suspended,
-      online: !d.banned && d.last_seen && (now - new Date(d.last_seen).getTime() < FIVE_MIN),
+      // VPN allumé au dernier sync (migration 005) ; sans la colonne : app ouverte récemment
+      online: !d.banned && !!d.last_seen && (now - new Date(d.last_seen).getTime() < FIVE_MIN) && (d.vpn_on ?? true),
+      active_cid: d.active_cid || null,
       used: Number(d.total_bytes || 0), last_seen: d.last_seen,
       configs: cfgs.map((c) => ({ name: c.client_name, gb: c.gb, used: Number(c.used_bytes || 0) })),
     };

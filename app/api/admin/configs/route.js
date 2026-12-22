@@ -1,6 +1,7 @@
 import { db } from "../../../../lib/supabase.js";
 import { json, bad } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
+import { onlineCounts } from "../../../../lib/device.js";
 export const dynamic = "force-dynamic";
 
 const pick = (c) => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 34)];
@@ -22,13 +23,14 @@ export async function GET(req) {
   if (filter === "global") query = query.eq("is_global", true);
   if (q) query = query.or(`code.ilike.%${q}%,client_name.ilike.%${q}%,hwid.ilike.%${q}%`);
   query = query.order("created_at", { ascending: false }).range(page * size, page * size + size - 1);
-  const { data, count } = await query;
+  const [{ data, count }, live] = await Promise.all([query, onlineCounts()]);
   const items = (data || []).map((c) => ({
     id: c.id, code: c.code, name: c.client_name || "Client", hwid: c.hwid || "",
     group_id: c.group_id, server_id: c.server_id, server_backup: c.server_backup,
     plan_name: c.plan_name || "", gb: c.gb || 0, used: Number(c.used_bytes || 0),
     mode: c.quota_mode, max_devices: c.max_devices, down: c.down_mbps, up: c.up_mbps,
     global: !!c.is_global, state: c.state, rev: c.rev, reseller_id: c.reseller_id, expires_at: c.expires_at,
+    online: live.byConfig[c.id] || 0,
   }));
   return json({ ok: true, items, total: count || items.length, page });
 }
