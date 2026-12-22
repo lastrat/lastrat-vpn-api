@@ -225,6 +225,7 @@ tbody tr{transition:background .1s}tbody tr:hover{background:var(--sf2)}
       <button class="btn ic sm ghost hamb" id="hamb" aria-label="Menu"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg></button>
       <a class="pill" href="#/devices"><span class="dot" id="online-dot"></span><span id="online-txt">0 en ligne</span></a>
       <div class="right row gap8">
+        <button class="btn sm ghost ic" id="notif-btn" aria-label="Notifications"></button>
         <button class="btn sm ghost ic" id="theme-btn" title="Thème" aria-label="Basculer le thème"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></button>
         <button class="btn sm ghost" id="refresh-btn"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></svg><span class="hide-sm">Actualiser</span></button>
         <a class="btn sm pri" href="#/configs"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg><span class="hide-sm">Nouveau code</span></a>
@@ -357,10 +358,10 @@ function mapReseller(r) { return { id: r.id, name: r.name, username: r.username,
 function mapOrder(o) { return { id: o.id, device: o.device_label || '', hwid: o.hwid || '', plan: o.plan_name || '', amount: o.amount, method: o.payment_method, sender: o.sender_phone || '', status: o.status, code: (o.config && o.config.code) || '', created: o.created_at ? new Date(o.created_at).getTime() : Date.now() }; }
 function mapDataCode(c) { return { code: c.code, hwid: c.hwid || '', mo: c.mo, valid: c.valid_days, note: c.note || '—', used: c.used }; }
 
-async function loadAll() {
+async function loadAll(opts = {}) {
   if (!LIVE) return;
   const [boot, stat, dev, cfg, res, ord, dat] = await Promise.all([
-    api.get('/api/admin/bootstrap'), api.get('/api/admin/stats'),
+    api.get('/api/admin/bootstrap'), api.get(statsUrl()),
     api.get('/api/admin/devices?filter=all'), api.get('/api/admin/configs?filter=all'),
     api.get('/api/admin/resellers'), api.get('/api/admin/orders'), api.get('/api/admin/data-codes'),
   ]);
@@ -368,14 +369,13 @@ async function loadAll() {
   store.groups = (boot.groups || []).map(mapGroup);
   store.plans = (boot.plans || []).map(mapPlan);
   if (boot.payment) store.payment = boot.payment;
-  liveStats = stat.stats || { online: 0 };
-  store.audit = (stat.recent || []).map(a => ({ t: a.action, ts: new Date(a.created_at).getTime() }));
+  applyStats(stat);
   store.configs = (cfg.items || []).map(mapConfig);   // après servers (pour les libellés)
   store.devices = (dev.items || []).map(mapDevice);
   store.resellers = (res.items || []).map(mapReseller);
   store.orders = (ord.items || []).map(mapOrder);
   store.dataCodes = (dat.items || []).map(mapDataCode);
-  render();
+  render(opts);
 }
 function doLogout(expired) {
   TOKEN = ''; localStorage.removeItem('ls_admin_token');
@@ -450,6 +450,14 @@ function areaChart(id, series, labels) {
 /* ---------- PAGES ---------- */
 const pages = {};
 
+// Données du tableau de bord (LIVE : /api/admin/stats ; démo : séries fixes générées une fois)
+let liveTraffic = null, liveAlerts = [], lastStatsAt = 0, statsError = '';
+const DEMO_TRAFFIC = (() => { const mk = (n, step) => Array.from({ length: n }, (_, i) => ({ t: Date.now() - (n - 1 - i) * step, bytes: Math.round((0.3 + Math.random()) * 80 * MO) })); return { live: mk(12, 300e3), h24: mk(24, 3600e3), d7: mk(7, 86400e3) }; })();
+function ago(ts) { if (!ts) return '—'; const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : Math.floor(s / 86400) + ' j'; }
+const hh = ts => String(new Date(ts).getHours()).padStart(2, '0') + 'h';
+const dd = ts => ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][new Date(ts).getDay()];
+function axis(pts, fmt, every = 1) { return `<div class="row sb xs mut" style="margin-top:6px">${pts.filter((_, i) => i % every === 0 || i === pts.length - 1).map(p => `<span class="num">${fmt(p.t)}</span>`).join('')}</div>`; }
+
 pages.dashboard = () => {
   const cfg = store.configs, online = onlineCount();
   const totalUsed = cfg.reduce((a, c) => a + c.used, 0);
@@ -457,33 +465,41 @@ pages.dashboard = () => {
   const valid = cfg.filter(c => c.state === 'actif').length;
   const srvOk = store.servers.filter(s => s.state === 'actif').length;
   const dist = { actif: 0, pause: 0, expire: 0, revoque: 0 }; cfg.forEach(c => dist[c.state] = (dist[c.state] || 0) + 1);
-  const traf24 = Array.from({ length: 24 }, () => Math.random() * 100);
-  const traf7 = Array.from({ length: 7 }, () => Math.random() * 100);
-  const spark = () => Array.from({ length: 12 }, () => Math.random() * 10 + 1);
-  const stat = (ic_, tint, lbl, val, sub, color) => `<div class="stat"><div class="ic ${tint}">${ic(ic_)}</div>${sparkline(spark(), color)}<div class="lbl">${lbl}</div><div class="val num">${val}</div><div class="sub">${sub}</div></div>`;
+  const T = LIVE ? liveTraffic : DEMO_TRAFFIC;
+  const vals = a => (a || []).map(p => p.bytes), sum = a => (a || []).reduce((x, p) => x + p.bytes, 0);
+  const lastRate = T && T.live.length ? T.live[T.live.length - 1].bytes / 300 : 0;  // débit moyen des 5 dernières min
+  const noHist = `<div class="empty" style="padding:30px 10px">${ic('chart-line', 'i40')}Historique indisponible : exécutez <b>migrations/007_traffic_history.sql</b> dans Supabase.</div>`;
+  const chart = (id, pts, color, fmt, every) => T ? areaChart(id, [{ data: vals(pts), color }]) + axis(pts, fmt, every) : noHist;
+  const stat = (ic_, tint, lbl, val, sub, color, sp) => `<div class="stat"><div class="ic ${tint}">${ic(ic_)}</div>${sp && sp.length > 1 ? sparkline(sp, color) : ''}<div class="lbl">${lbl}</div><div class="val num">${val}</div><div class="sub">${sub}</div></div>`;
   const auditRow = a => `<div class="listrow"><div class="ava-sq">${ic('clock', 'i16')}</div><div class="grow"><div class="b sm ell">${esc(a.t)}</div><div class="xs mut">${fmtDate(a.ts)}</div></div></div>`;
+  const alerts = LIVE ? liveAlerts : [{ level: 'warn', text: 'Mode démo', href: '#/dashboard' }];
+  const alCol = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'var(--info)';
+  const apiOk = !LIVE || (!statsError && lastStatsAt);
+  const st = liveStats || {};
   return `
-  <div class="page-head"><div><h1>Tableau de bord</h1><p>Supervision VPN en temps réel · Lastrat VPN</p></div>
+  <div class="page-head"><div><h1>Tableau de bord</h1><p>Supervision VPN · actualisation automatique toutes les ${REFRESH_S} s</p></div>
     <div class="row gap8"><a class="btn sm" href="#/resellers">${ic('handshake', 'i18')}Revendeurs</a><a class="btn sm pri" href="#/configs">${ic('plus', 'i18')}Nouveau code</a></div></div>
   <div class="card" style="padding:14px 18px;margin-bottom:14px"><div class="row wrap" style="gap:22px">
-    <div class="row gap8"><span class="dot"></span><span class="b sm">API Mobile</span><span class="tag t-ac">En ligne</span></div>
-    <div class="row gap6 sm"><span class="mut">Base</span><span class="b">Supabase PostgreSQL</span></div>
-    <div class="row gap6 sm"><span class="mut">Latence DB</span><span class="b num">48 ms</span></div>
-    <div class="row gap6 sm"><span class="mut">Uptime</span><span class="b num">3h 12m</span></div>
-    <div class="row gap6 sm right"><span class="mut">Auto-refresh</span><span class="b">15 s</span></div>
+    <div class="row gap8"><span class="dot" style="${apiOk ? '' : 'background:var(--bad);box-shadow:0 0 0 4px var(--bad-soft)'}"></span><span class="b sm">API</span>${apiOk ? '<span class="tag t-ac">En ligne</span>' : `<span class="tag t-bad" title="${esc(statsError)}">Erreur</span>`}</div>
+    <div class="row gap6 sm"><span class="mut">Latence DB</span><span class="b num">${st.db_ms != null ? st.db_ms + ' ms' : '—'}</span></div>
+    <div class="row gap6 sm"><span class="mut">Dernier sync appareil</span><span class="b num">${st.last_sync ? 'il y a ' + ago(new Date(st.last_sync).getTime()) : '—'}</span></div>
+    <div class="row gap6 sm"><span class="mut">Appli ouverte</span><span class="b num">${st.app_open ?? '—'}</span></div>
+    <div class="row gap6 sm right"><span class="mut">Actualisé</span><span class="b num" id="dash-ago">${lastStatsAt ? 'il y a ' + ago(lastStatsAt) : '—'}</span></div>
   </div></div>
   <div class="grid g4" style="margin-bottom:14px">
-    ${stat('gauge', 'tint-ac', 'Trafic global', fmtB(totalUsed), 'sur ' + fmtB(totalQuota), 'var(--ac)')}
-    ${stat('broadcast', 'tint-info', 'En ligne', online, 'sur ' + cfg.length + ' actifs', 'var(--info)')}
+    ${stat('gauge', 'tint-ac', 'Trafic global', fmtB(totalUsed), 'sur ' + fmtB(totalQuota), 'var(--ac)', T && vals(T.h24))}
+    ${stat('broadcast', 'tint-info', 'Connectés VPN', online, 'sur ' + valid + ' codes actifs', 'var(--info)')}
     ${stat('hard-drives', 'tint-warn', 'Serveurs', srvOk + '/' + store.servers.length, 'actifs', 'var(--warn)')}
-    ${stat('key', 'tint-violet', 'Codes valides', valid + '/' + cfg.length, cfg.length + ' appareils', 'var(--violet)')}
+    ${stat('key', 'tint-violet', 'Codes valides', valid + '/' + cfg.length, (st.devices ?? store.devices.length) + ' appareils', 'var(--violet)')}
   </div>
-  <div class="card" style="margin-bottom:14px;border-color:var(--warn-soft)"><div class="row gap8"><div class="ic tint-warn" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center">${ic('warning', 'i18')}</div><div class="grow"><b class="sm">Alertes & supervision</b><div class="xs mut">1 alerte active</div></div><a class="btn sm" href="#/servers">Voir</a></div></div>
-  <div class="card" style="margin-bottom:14px"><div class="card-h"><h2>Trafic en temps réel (↑ + ↓)</h2><div class="row gap8 sm"><span class="mut num">0 o/s</span><span class="tag t-ac">live</span></div></div>${areaChart('live', [{ data: traf24, color: 'var(--ac)' }, { data: traf24.map(v => v * .4), color: 'var(--violet)' }])}</div>
+  <div class="card" style="margin-bottom:14px;${alerts.length ? 'border-color:var(--warn-soft)' : ''}"><div class="row gap8" style="margin-bottom:${alerts.length ? 10 : 0}px"><div class="ic ${alerts.length ? 'tint-warn' : 'tint-ac'}" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center">${ic(alerts.length ? 'warning' : 'check', 'i18')}</div><div class="grow"><b class="sm">Alertes & supervision</b><div class="xs mut">${alerts.length ? alerts.length + ' alerte(s) active(s)' : 'Aucune alerte'}</div></div></div>
+    ${alerts.map(a => `<a class="listrow" href="${esc(a.href || '#/dashboard')}" style="padding:8px 0"><span style="width:8px;height:8px;border-radius:50%;background:${alCol(a.level)};flex:none"></span><span class="sm grow">${esc(a.text)}</span>${ic('caret-right', 'i16')}</a>`).join('')}</div>
+  <div class="card" style="margin-bottom:14px"><div class="card-h"><h2>Trafic · dernière heure (par 5 min)</h2><div class="row gap8 sm"><span class="mut num">${fmtB(lastRate)}/s</span><span class="tag t-ac">live</span></div></div>${chart('live', T && T.live, 'var(--ac)', hh2, 2)}</div>
   <div class="grid g2" style="margin-bottom:14px">
-    <div class="card"><div class="card-h"><h2>Trafic 24h</h2><span class="sm mut num">${fmtB(totalUsed * .3)}</span></div>${areaChart('d24', [{ data: traf24, color: 'var(--ac)' }])}</div>
-    <div class="card"><div class="card-h"><h2>Trafic 7 jours</h2><span class="sm mut num">${fmtB(totalUsed)}</span></div>${areaChart('d7', [{ data: traf7, color: 'var(--info)' }])}</div>
+    <div class="card"><div class="card-h"><h2>Trafic 24 h</h2><span class="sm mut num">${T ? fmtB(sum(T.h24)) : '—'}</span></div>${chart('d24', T && T.h24, 'var(--ac)', hh, 4)}</div>
+    <div class="card"><div class="card-h"><h2>Trafic 7 jours</h2><span class="sm mut num">${T ? fmtB(sum(T.d7)) : '—'}</span></div>${chart('d7', T && T.d7, 'var(--info)', dd, 1)}</div>
   </div>
+  <p class="xs mut" style="margin:-6px 0 14px">Les apps envoient leur consommation toutes les 2 minutes quand elles sont ouvertes : les courbes avancent par paliers.</p>
   <div class="grid g2">
     <div class="card"><div class="card-h"><h2>Répartition des codes</h2></div><div class="grid g2" style="gap:10px">
       <div class="kpi-mini"><span class="xs mut">Actifs</span><span class="v num" style="color:var(--ac)">${dist.actif}</span></div>
@@ -491,9 +507,10 @@ pages.dashboard = () => {
       <div class="kpi-mini"><span class="xs mut">Expirés</span><span class="v num" style="color:var(--bad)">${dist.expire}</span></div>
       <div class="kpi-mini"><span class="xs mut">Révoqués</span><span class="v num">${dist.revoque}</span></div>
     </div></div>
-    <div class="card"><div class="card-h"><h2>Journal d'audit</h2><a class="btn sm ghost" href="#/configs">Tout</a></div>${store.audit.map(auditRow).join('')}</div>
+    <div class="card"><div class="card-h"><h2>Journal d'audit</h2><a class="btn sm ghost" href="#/configs">Tout</a></div>${store.audit.length ? store.audit.map(auditRow).join('') : '<div class="empty">Aucune action récente.</div>'}</div>
   </div>`;
 };
+const hh2 = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
 pages.plans = () => {
   const card = p => `<div class="plan"><div class="plan-top"><div class="row sb"><b style="color:${p.color}">${esc(p.name)}</b>${p.active ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-mut">Inactif</span>'}</div><div class="plan-price num">${fmtFCFA(p.price)}</div></div>
@@ -765,16 +782,56 @@ pages.download = () => {
     <div class="grid g3">${plat('device-mobile', 'Android (.apk)', 'v1.0.0')}${plat('cpu', 'Windows (.exe)', 'v1.0.0')}${plat('hard-drives', 'Linux (AppImage)', 'v1.0.0')}</div>`;
 };
 
+/* ---------- actualisation automatique & notifications ---------- */
+const REFRESH_S = 15;
+const statsUrl = () => '/api/admin/stats?tz=' + (-new Date().getTimezoneOffset() * 60);
+let lastPending = null, refreshBusy = false, refreshTick = 0;
+function applyStats(stat) {
+  liveStats = stat.stats || { online: 0 };
+  liveTraffic = stat.traffic || null; liveAlerts = stat.alerts || [];
+  store.audit = (stat.recent || []).map(a => ({ t: a.action, ts: new Date(a.created_at).getTime() }));
+  lastStatsAt = Date.now(); statsError = '';
+  const p = liveStats.orders_pending || 0;
+  if (lastPending !== null && p > lastPending) notify('Nouvelle commande', (p - lastPending) + ' commande(s) en attente de validation', '#/orders');
+  lastPending = p;
+}
+function updateTitle() { const p = LIVE ? (liveStats.orders_pending || 0) : 0; document.title = (p ? `(${p}) ` : '') + 'Lastrat VPN · Control Center'; }
+function notify(title, body, href) {
+  toast(title + ' · ' + body, 'ok');
+  try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(title, { body, tag: 'lastrat-' + title }); n.onclick = () => { focus(); if (href) location.hash = href; n.close(); }; } } catch (e) { }
+}
+// Ne pas écraser ce que l'admin est en train de faire (modale, menu, saisie)
+const userBusy = () => $('#modal-ov').classList.contains('on') || !!$('#menu-root').firstChild || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+async function autoRefresh() {
+  if (!LIVE || !TOKEN || document.hidden || refreshBusy || $('#app').classList.contains('hide')) return;
+  refreshBusy = true;
+  try {
+    refreshTick++;
+    const page = location.hash.replace('#/', '') || 'dashboard';
+    if (refreshTick % 4 === 0 && !userBusy()) { await loadAll({ keep: true }); return; } // tout recharger chaque minute
+    applyStats(await api.get(statsUrl()));
+    if (page === 'dashboard' && !userBusy()) render({ keep: true });
+    else { renderNav(); $('#online-txt').textContent = onlineCount() + ' en ligne'; updateTitle(); }
+  } catch (e) { if (e.message !== 'auth') { statsError = e.message; if ((location.hash.replace('#/', '') || 'dashboard') === 'dashboard' && !userBusy()) render({ keep: true }); } }
+  finally { refreshBusy = false; }
+}
+setInterval(autoRefresh, REFRESH_S * 1000);
+setInterval(() => { const e = $('#dash-ago'); if (e && lastStatsAt) e.textContent = 'il y a ' + ago(lastStatsAt); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoRefresh(); });
+function bellState() { const b = $('#notif-btn'); if (!b) return; const g = 'Notification' in window && Notification.permission === 'granted'; b.innerHTML = ic('bell', 'i18'); b.style.color = g ? 'var(--ac)' : ''; b.title = g ? 'Notifications activées' : 'Activer les notifications du navigateur'; }
+
 /* ---------- router ---------- */
-function render() {
+function render(opts = {}) {
   const id = (location.hash.replace('#/', '') || 'dashboard');
+  const sy = window.scrollY;
   const fn = pages[id] || pages.dashboard;
   $('#view').innerHTML = fn();
   renderNav();
   $('#online-txt').textContent = onlineCount() + ' en ligne';
-  $('#app').classList.remove('nav-open');
-  window.scrollTo(0, 0);
+  if (!opts.keep) $('#app').classList.remove('nav-open');
+  window.scrollTo(0, opts.keep ? sy : 0);
   wire(id);
+  updateTitle();
 }
 addEventListener('hashchange', render);
 
@@ -1110,6 +1167,8 @@ function formModal(title, fields, onSave) {
 function applyTheme() { document.documentElement.dataset.theme = store.theme; $('#theme-btn').innerHTML = ic(store.theme === 'dark' ? 'sun' : 'moon', 'i18'); }
 $('#theme-btn').addEventListener('click', () => { store.theme = store.theme === 'dark' ? 'light' : 'dark'; saveTheme(); applyTheme(); });
 $('#refresh-btn').addEventListener('click', async () => { if (LIVE) { try { await loadAll(); toast('Données actualisées', 'ok'); } catch (e) { } return; } store.configs.forEach(c => { if (c.state === 'actif' && c.online) c.used = Math.min(c.gb * GO, c.used + Math.random() * 50 * MO); }); toast('Données actualisées', 'ok'); render(); });
+$('#notif-btn').addEventListener('click', async () => { if (!('Notification' in window)) { toast('Notifications non prises en charge par ce navigateur', 'bad'); return; } if (Notification.permission === 'denied') { toast('Notifications bloquées : autorisez-les dans les réglages du site', 'bad'); return; } const p = await Notification.requestPermission(); bellState(); toast(p === 'granted' ? 'Notifications activées' : 'Notifications refusées', p === 'granted' ? 'ok' : 'bad'); });
+bellState();
 $('#hamb').addEventListener('click', () => $('#app').classList.toggle('nav-open'));
 document.querySelector('[data-close-nav]').addEventListener('click', () => $('#app').classList.remove('nav-open'));
 $('#logout').addEventListener('click', () => { if (LIVE) doLogout(false); else { $('#app').classList.add('hide'); $('#login').style.display = 'flex'; } });

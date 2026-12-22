@@ -38,6 +38,8 @@ export async function POST(req) {
   const live = { active_cid: activeCid || null, vpn_on: body.connected === true };
   const { error: upErr } = await db.from("devices").upsert({ ...devRow, ...live }, { onConflict: "hwid" });
   if (upErr) await db.from("devices").upsert(devRow, { onConflict: "hwid" }); // colonnes absentes : on garde le reste
+  // Historique du trafic pour les graphiques (migration 007 ; sans elle, ignoré)
+  if (delta > 0) { try { await db.rpc("add_traffic", { p_bytes: delta }); } catch { } }
 
   // 2. Configs visibles (y compris en pause / expirées / révoquées que l'app possède déjà, pour l'état)
   const visible = await visibleConfigs(hwid);
