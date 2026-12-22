@@ -1,5 +1,5 @@
 import { db } from "../../../lib/supabase.js";
-import { json, bad, buildBundle, cmpVer } from "../../../lib/helpers.js";
+import { json, bad, configBlob, cmpVer } from "../../../lib/helpers.js";
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
@@ -29,7 +29,7 @@ export async function POST(req) {
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
   const srv = servers || [];
   // Chaque config assignée porte son propre blob (déchiffre en { configs:[uneConfig] }).
-  const assigned_configs = (cfgs || []).map(c => ({ cid: c.id, rev: c.rev || 1, blob: buildBundle([c], srv, hwid).blob }));
+  const assigned_configs = (cfgs || []).map(c => ({ cid: c.id, rev: c.rev || 1, blob: configBlob(c, srv, hwid) }));
 
   // 5. réglages + mise à jour + paiement
   const { data: settings } = await db.from("settings").select("*").eq("id", 1).maybeSingle();

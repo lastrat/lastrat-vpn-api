@@ -1,5 +1,5 @@
 import { db } from "../../../lib/supabase.js";
-import { json, bad, buildBundle } from "../../../lib/helpers.js";
+import { json, bad, configBlob } from "../../../lib/helpers.js";
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
@@ -29,8 +29,6 @@ export async function POST(req) {
   if (!cfg.hwid) { await db.from("configs").update({ hwid, rev: (cfg.rev || 1) + 1 }).eq("id", cfg.id); cfg.hwid = hwid; }
 
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
-  const { data: all } = await db.from("configs").select("*").in("state", ["actif", "pause"]).or(`hwid.eq.${hwid},is_global.eq.true`);
-  // L'app lit le blob à la racine : il déchiffre en { configs: [...] }, chaque config portant ses serveurs.
-  const { blob } = buildBundle(all && all.length ? all : [cfg], servers || [], hwid);
-  return json({ ok: true, blob });
+  // L'app lit le blob à la racine ; il déchiffre en l'objet config à plat (cid, name, servers…).
+  return json({ ok: true, blob: configBlob(cfg, servers || [], hwid) });
 }
