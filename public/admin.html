@@ -368,6 +368,7 @@ async function loadAll(opts = {}) {
     api.get('/api/admin/resellers'), api.get('/api/admin/orders'), api.get('/api/admin/data-codes'),
   ]);
   store.servers = (boot.servers || []).map(mapServer);
+  store.live = boot.live || null;
   store.groups = (boot.groups || []).map(mapGroup);
   store.plans = (boot.plans || []).map(mapPlan);
   if (boot.payment) store.payment = boot.payment;
@@ -756,17 +757,26 @@ pages.resellers = () => {
     <div class="tbl-wrap"><table><thead><tr><th>Revendeur</th><th>Crédit Go</th><th>Codes vendus</th><th>Conso clients</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="6"><div class="empty">${ic('handshake', 'i40')}Aucun revendeur.</div></td></tr>`}</tbody></table></div>`;
 };
 
+// Explique un compteur à 0 : migration manquante ou appareils sur une config importée hors panneau
+function srvLiveNote() {
+  const L = store.live; if (!LIVE || !L) return '';
+  const box = (col, txt) => `<div class="card" style="margin-bottom:14px;padding:12px 16px;border-color:${col}"><div class="sm">${txt}</div></div>`;
+  if (!L.tracking) return box('var(--bad-soft)', `${ic('warning', 'i16')} <b>Compteur de connectés inactif.</b> Exécutez <span class="mono">migrations/005_device_online.sql</span> dans Supabase (SQL Editor), puis ouvrez l'app sur le téléphone.`);
+  if (L.local) return box('var(--info-soft)', `${ic('device-mobile', 'i16')} <b>${L.local} appareil(s) connecté(s) avec une config importée directement dans l'app</b> (lien vless:// collé, fichier…). L'app ne transmet pas l'hôte de ces configs : elles ne peuvent pas être rattachées à un serveur. Pour qu'un appareil soit compté ici, il doit utiliser un code <span class="mono">BLK-USER</span> du panneau.`);
+  return '';
+}
 pages.servers = () => {
   const rows = store.servers.map(s => `<tr>
     <td><div class="row gap8"><span class="ava-sq" style="background:var(--ac-soft);color:var(--ac)">${ic('hard-drives', 'i18')}</span><div><b>${esc(s.name)}</b><div class="xs mut">${CARRIERS[s.carrier] || s.carrier}${s.country ? ' · ' + esc(s.country) : ''}</div></div></div></td>
     <td class="mono">${esc(s.host)}:${s.port || 443}<div class="xs mut">${esc(s.uuid)}</div></td>
     <td><span class="tag t-info">${esc((s.conn?.protocol || s.proto || '').toUpperCase())}</span></td>
-    <td class="num"><span class="b" style="color:var(--ac)">${s.online}</span> <span class="mut">/ ${s.cap}</span></td>
+    <td class="num" title="Appareils connectés au VPN via une config du panneau / capacité indicative (0 = illimitée)"><span class="b" style="color:${s.cap && s.online > s.cap ? 'var(--bad)' : 'var(--ac)'}">${s.online}</span> <span class="mut">/ ${s.cap ? s.cap : '∞'}</span></td>
     <td>${s.state === 'actif' ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-bad">Panne</span>'}</td>
     <td><div class="row gap6"><button class="btn sm ghost" data-test-srv="${s.id}">Tester</button><button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
   </tr>`).join('');
   return `<div class="page-head"><div><h1>Serveurs VPN</h1><p>Vos nœuds SSH / WebSocket / TLS utilisés pour chiffrer les profils clients.</p></div>
     <div class="row gap8"><button class="btn sm ghost" id="test-all">${ic('pulse', 'i16')}Tester tous</button><button class="btn pri" id="new-srv">${ic('plus', 'i18')}Ajouter un serveur</button></div></div>
+    ${srvLiveNote()}
     <div class="tbl-wrap"><table><thead><tr><th>Serveur</th><th>Hôte / Port</th><th>Mode</th><th>Connectés</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 };
 
@@ -1084,6 +1094,7 @@ function openServerModal(srv) {
       ${inp('sv-country', 'Pays / Localisation', s.country, 'DE / CM')}
       ${inp('sv-host', 'Address / Hôte / IP', s.host, 'de-2.stunnel.cc')}
       ${inp('sv-port', 'Port', s.port || 443, '443')}
+      ${inp('sv-cap', 'Capacité indicative (appareils · 0 = illimitée)', s.cap ?? 50, '50')}
       ${inp('sv-user', 'Utilisateur', c.user, '', 'g-ssh')}
       ${inp('sv-pass', 'Mot de passe', c.pass, '', 'g-ssh')}
       ${inp('sv-uuid', 'UUID (VLESS / VMess)', c.uuid || s.uuid, '', 'g-uuid')}
@@ -1147,7 +1158,7 @@ function openServerModal(srv) {
       if (!g('sv-host')) { toast('L\u2019hôte du serveur est obligatoire', 'bad'); return; }
       if ((p === 'vless' || p === 'vmess') && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(conn.uuid)) { toast('UUID invalide (format xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)', 'bad'); return; }
       if (LIVE) {
-        const payload = { name: g('sv-name') || 'Serveur', host: g('sv-host'), port: +g('sv-port') || 443, carrier: g('sv-carrier'), country: g('sv-country'), protocol: p, uuid: conn.uuid, is_global: srv ? srv.is_global : false, state: srv ? srv.state : 'actif', capacity: srv ? srv.cap : 50, conn };
+        const payload = { name: g('sv-name') || 'Serveur', host: g('sv-host'), port: +g('sv-port') || 443, carrier: g('sv-carrier'), country: g('sv-country'), protocol: p, uuid: conn.uuid, is_global: srv ? srv.is_global : false, state: srv ? srv.state : 'actif', capacity: Math.max(0, parseInt(g('sv-cap')) || 0), conn };
         act(srv ? api.patch('/api/admin/servers', { id: srv.id, ...payload }) : api.post('/api/admin/servers', payload), 'Serveur enregistré');
         closeModal(); return;
       }

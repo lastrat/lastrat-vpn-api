@@ -11,7 +11,7 @@ const row = (b) => ({
   protocol: (b.protocol || b.conn?.protocol || "vless").toUpperCase(),
   carrier: b.carrier || b.conn?.carrier || "all",
   country: b.country || b.conn?.country || "",
-  capacity: parseInt(b.capacity) || 50,
+  capacity: b.capacity === undefined || b.capacity === "" ? 50 : Math.max(0, parseInt(b.capacity) || 0), // indicatif, 0 = illimité
   state: b.state || "actif",
   is_global: !!b.is_global,
   conn: b.conn && typeof b.conn === "object" ? b.conn : {},

@@ -21,6 +21,7 @@ export async function GET(req) {
   return json({
     ok: true,
     servers: (servers.data || []).map((s) => ({ ...s, online: live.byServer[s.id] || 0 })),
+    live: { tracking: live.tracking, local: live.local, total: live.total },
     groups: groupsOut,
     plans: plans.data || [],
     payment: pay.data || null,

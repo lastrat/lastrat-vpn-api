@@ -1,7 +1,7 @@
 import { db } from "../../../../lib/supabase.js";
 import { json, bad } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
-import { liveConnections } from "../../../../lib/device.js";
+import { onlineCounts } from "../../../../lib/device.js";
 export const dynamic = "force-dynamic";
 const FIVE_MIN = 5 * 60 * 1000;
 const GB = 1073741824;
@@ -31,7 +31,7 @@ export async function GET(req) {
 
   const [appOpen, live, configsActive, serversUp, ordersPending, resellers, lastDev, live60, h24, d7] = await Promise.all([
     count("devices", (q) => q.gte("last_seen", since).eq("banned", false)),
-    liveConnections(),
+    onlineCounts(),
     count("configs", (q) => q.eq("state", "actif")),
     count("servers", (q) => q.eq("state", "actif")),
     count("orders", (q) => q.eq("status", "pending")),
@@ -68,13 +68,16 @@ export async function GET(req) {
   if (expSoon) alerts.push({ level: "info", text: `${expSoon} code(s) expirent dans moins de 24 h`, href: "#/configs" });
   if (nearQuota) alerts.push({ level: "info", text: `${nearQuota} code(s) à plus de 90 % du quota`, href: "#/configs" });
 
+  if (!live.tracking) alerts.unshift({ level: "bad", text: "Compteur de connectés inactif : exécutez migrations/005_device_online.sql dans Supabase", href: "#/servers" });
+  if (live.local) alerts.push({ level: "info", text: `${live.local} appareil(s) connecté(s) avec une config importée dans l'app (hors panneau) : non rattaché(s) à un serveur`, href: "#/devices" });
+
   // Journal d'audit récent
   const { data: recent } = await db.from("audit_log").select("action,created_at").order("created_at", { ascending: false }).limit(8);
 
   return json({
     ok: true,
     stats: {
-      devices, online: live.length, app_open: appOpen, configs_active: configsActive, used_total: usedTotal,
+      devices, online: live.total, online_local: live.local, live_tracking: live.tracking, app_open: appOpen, configs_active: configsActive, used_total: usedTotal,
       servers_up: serversUp, orders_pending: ordersPending, resellers, revenue_month: revenueMonth,
       db_ms: dbMs, last_sync: lastDev.data?.last_seen || null, server_time: new Date(now).toISOString(),
     },
