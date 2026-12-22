@@ -1,5 +1,5 @@
 import { db } from "../../../lib/supabase.js";
-import { json, bad, buildConfig, cmpVer } from "../../../lib/helpers.js";
+import { json, bad, buildBundle, cmpVer } from "../../../lib/helpers.js";
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
@@ -28,7 +28,8 @@ export async function POST(req) {
   // 4. serveurs
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
   const srv = servers || [];
-  const configs = (cfgs || []).map(c => buildConfig(c, srv, hwid));
+  // Chaque config assignée porte son propre blob (déchiffre en { configs:[uneConfig] }).
+  const assigned_configs = (cfgs || []).map(c => ({ cid: c.id, rev: c.rev || 1, blob: buildBundle([c], srv, hwid).blob }));
 
   // 5. réglages + mise à jour + paiement
   const { data: settings } = await db.from("settings").select("*").eq("id", 1).maybeSingle();
@@ -46,7 +47,7 @@ export async function POST(req) {
   const used = mine.reduce((a, c) => a + Number(c.used_bytes || 0), 0);
 
   return json({
-    ok: true, configs, blocked: false,
+    ok: true, assigned_configs, blocked: false,
     total_bytes: total, left_bytes: Math.max(0, total - used),
     announcement: settings?.announcement || "", device_message: "",
     socials: settings?.socials || {}, update,
