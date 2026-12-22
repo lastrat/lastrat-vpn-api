@@ -27,7 +27,7 @@ export async function GET(req) {
       blob_cles_racine = Object.keys(dec);
       cid_present = Object.prototype.hasOwnProperty.call(dec, "cid"); cid_valeur = dec.cid;
       const e0 = dec.servers && dec.servers[0];
-      if (e0) endpoint_principal = { protocole: e0.protocol, host: mask(e0.host), port: e0.port, uuid_present: !!e0.uuid, transport: e0.transport, security: e0.security, sni: e0.sni, path: e0.path };
+      if (e0) endpoint_principal = { protocole: e0.protocol, host: mask(e0.host), port: e0.port, uuid_present: !!e0.uuid, transport: e0.transport, security: e0.security, sni: e0.sni, path: e0.path, host_hdr: e0.host_hdr || "(vide)", encryption: e0.encryption, flow: e0.flow || "(vide)", fp: e0.fp, alpn: e0.alpn || "(vide)", allowInsecure: e0.allowInsecure };
     } catch (e) { blob_cles_racine = "erreur déchiffrement: " + e.message; }
   }
 
