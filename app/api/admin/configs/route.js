@@ -1,5 +1,5 @@
 import { db } from "../../../../lib/supabase.js";
-import { json, bad, mkcode, parseGb, addGb } from "../../../../lib/helpers.js";
+import { json, bad, mkcode, parseGb, addGb, durationSecs, expiryIso } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 import { onlineCounts } from "../../../../lib/device.js";
 export const dynamic = "force-dynamic";
@@ -36,8 +36,9 @@ export async function GET(req) {
 export async function POST(req) {
   const g = adminGuard(req, bad); if (g) return g;
   let b; try { b = await req.json(); } catch { return bad("JSON invalide"); }
-  let gb = parseGb(b.gb), days = Math.max(0, parseInt(b.days) || 0), planName = b.plan_name || null, planId = b.plan_id || null;
-  if (planId) { const { data: p } = await db.from("plans").select("*").eq("id", planId).maybeSingle(); if (p) { gb = p.gb; days = p.duration_days; planName = p.name; } }
+  let gb = parseGb(b.gb), secs = durationSecs(b), planName = b.plan_name || null, planId = b.plan_id || null;
+  // Le forfait ne sert qu'à pré-remplir : les valeurs envoyées par le formulaire priment.
+  if (planId) { const { data: p } = await db.from("plans").select("*").eq("id", planId).maybeSingle(); if (p) { planName = p.name; if (b.gb === undefined) gb = Number(p.gb) || 0; if (b.duration_s === undefined && b.days === undefined) secs = (p.duration_days || 0) * 86400 + (p.duration_hours || 0) * 3600 + (p.duration_minutes || 0) * 60; } }
   const qty = Math.min(50, Math.max(1, parseInt(b.qty) || 1));
   const base = {
     hwid: b.hwid ? String(b.hwid).trim() : null, group_id: b.group_id || null,
@@ -45,7 +46,7 @@ export async function POST(req) {
     plan_id: planId, plan_name: planName, gb, used_bytes: 0,
     quota_mode: b.mode || "commun", max_devices: Math.max(1, parseInt(b.max_devices) || 1),
     down_mbps: parseInt(b.down) || 0, up_mbps: parseInt(b.up) || 0,
-    is_global: !!b.global, state: "actif", rev: 1, expires_at: daysToIso(days),
+    is_global: !!b.global, state: "actif", rev: 1, expires_at: expiryIso(secs),
   };
   const created = [];
   for (let i = 0; i < qty; i++) {

@@ -1,6 +1,6 @@
 // Actions d'un revendeur sur SES PROPRES clients uniquement (isolation stricte par reseller_id).
 import { db } from "../../../../lib/supabase.js";
-import { json, bad, parseGb, addGb } from "../../../../lib/helpers.js";
+import { json, bad, parseGb, addGb, durationSecs } from "../../../../lib/helpers.js";
 import { verifyToken, bearer } from "../../../../lib/reseller-auth.js";
 export const dynamic = "force-dynamic";
 
@@ -23,13 +23,20 @@ export async function POST(req) {
       await db.from("resellers").update({ credit_gb: addGb(r.credit_gb, -go) }).eq("id", r.id);
       return json({ ok: true, credit_left: addGb(r.credit_gb, -go) });
     }
-    case "extend": {
-      const days = Math.max(1, parseInt(b.days) || 30);
-      const base = c.expires_at ? new Date(c.expires_at).getTime() : Date.now();
-      await db.from("configs").update({ expires_at: new Date(base + days * 86400e3).toISOString(), rev }).eq("id", c.id);
+    case "extend": { // { days, hours, minutes, seconds } ; à partir de maintenant si déjà expiré
+      const secs = durationSecs(b) || 30 * 86400;
+      const cur = c.expires_at ? new Date(c.expires_at).getTime() : 0;
+      if (!cur) return bad("Ce code n'a pas de date d'expiration");
+      const base = Math.max(cur, Date.now());
+      await db.from("configs").update({ expires_at: new Date(base + secs * 1000).toISOString(), state: c.state === "expire" ? "actif" : c.state, rev }).eq("id", c.id);
       return json({ ok: true });
     }
-    case "reset": await db.from("configs").update({ used_bytes: 0, rev }).eq("id", c.id); return json({ ok: true });
+    case "hwid": { // lier / délier un appareil
+      const h = b.hwid ? String(b.hwid).trim().slice(0, 80) : null;
+      await db.from("configs").update({ hwid: h, rev }).eq("id", c.id);
+      return json({ ok: true });
+    }
+    // Pas de remise à zéro de la conso : ce serait des Go gratuits hors crédit.
     case "pause": await db.from("configs").update({ state: "pause", rev }).eq("id", c.id); return json({ ok: true });
     case "resume": await db.from("configs").update({ state: "actif", rev }).eq("id", c.id); return json({ ok: true });
     case "revoke": await db.from("configs").update({ state: "revoque", rev }).eq("id", c.id); return json({ ok: true });

@@ -53,6 +53,23 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);z-index:50;background:var(--tx);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}#toast.ok{background:var(--ac);color:var(--on-ac)}#toast.bad{background:var(--bad);color:#fff}
 .codebox{background:var(--sf2);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-top:8px}
+.tabs{display:flex;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px;overflow-x:auto}
+.tabs button{flex:1;white-space:nowrap;height:40px;padding:0 14px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--mut)}
+.tabs button.on{background:var(--sf3);color:var(--tx)}.cnt{display:inline-block;min-width:18px;font-size:11px;padding:0 6px;border-radius:99px;background:var(--ac-soft);color:var(--ac)}.cnt:empty{display:none}
+.seg{display:flex;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:11px;padding:4px;flex-wrap:wrap}.seg button{height:36px;padding:0 11px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mut)}.seg button.on{background:var(--sf3);color:var(--tx)}
+.h2{font-size:16px;font-weight:650}.lb{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:6px}.full{grid-column:1/-1}.g4{grid-template-columns:repeat(4,1fr)}
+.btn.danger{color:var(--bad);border-color:var(--bad-soft)}
+.costbox{margin-top:14px;padding:11px 14px;border-radius:10px;background:var(--ac-soft);color:var(--tx);font-size:13px}.costbox.bad{background:var(--bad-soft)}
+.kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--sf2)}.kpi .v{font-size:22px;font-weight:700}
+.lrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.lrow:last-child{border-bottom:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--sf3);flex:none}.dot.on{background:var(--ac);box-shadow:0 0 0 4px var(--ac-soft)}
+.pbar{height:6px;border-radius:6px;background:var(--sf3);overflow:hidden;margin-top:5px}.pbar i{display:block;height:100%;border-radius:6px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px}.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bar-b{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--ac),var(--ac2))}.bar-v{font-size:10px;color:var(--mut);margin-bottom:3px;white-space:nowrap}.bar-l{font-size:10.5px;color:var(--mut2);text-align:center;margin-top:5px;line-height:1.2}
+.overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:18px}.overlay.on{display:flex}
+.modal{width:100%;max-width:440px;background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:18px}.modal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.modal-h h3{font-size:16px}
+:root{--info:#5cb8ff}
+@media(max-width:720px){.g4{grid-template-columns:1fr 1fr}.bar-v{display:none}}
 @media(max-width:720px){.g3,.g2,.form-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -72,45 +89,109 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
   <header>
     <span class="logo"><svg viewBox="13 16 74 66"><path d="M20 26V66a8 8 0 0 0 8 8H68a12 12 0 0 0 0-24H58a12 12 0 0 1 0-24H80"/></svg></span>
     <div class="grow"><div class="bb" style="font-size:15px;line-height:1.1">Espace Revendeur</div><div class="xs mut" id="r-name">—</div></div>
-    <span class="pill" id="credit-pill">— Go</span>
+    <span class="pill" id="credit-pill" title="Crédit restant">— Go</span>
+    <button class="btn sm ghost" id="refresh" title="Actualiser">↻</button>
     <button class="btn sm ghost" id="logout">Quitter</button>
   </header>
   <div class="wrapc">
-    <div class="grid g3" style="margin-bottom:16px">
-      <div class="stat"><div class="ic"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm40-68a28,28,0,0,1-28,28h-4v8a8,8,0,0,1-16,0v-8H104a8,8,0,0,1,0-16h36a12,12,0,0,0,0-24H116a28,28,0,0,1,0-56h4V72a8,8,0,0,1,16,0v8h16a8,8,0,0,1,0,16H116a12,12,0,0,0,0,24h24A28,28,0,0,1,168,148Z"/></svg></div><div class="lbl">Crédit restant</div><div class="val num" id="s-credit">—</div></div>
-      <div class="stat"><div class="ic"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></svg></div><div class="lbl">Codes vendus</div><div class="val num" id="s-codes">—</div></div>
-      <div class="stat"><div class="ic"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M207.06,72.67A111.24,111.24,0,0,0,128,40h-.4C66.07,40.21,16,91,16,153.13V176a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V152A111.25,111.25,0,0,0,207.06,72.67ZM224,176H119.71l54.76-75.3a8,8,0,0,0-12.94-9.42L99.92,176H32V153.13c0-3.08.15-6.12.43-9.13H56a8,8,0,0,0,0-16H35.27c10.32-38.86,44-68.24,84.73-71.66V80a8,8,0,0,0,16,0V56.33A96.14,96.14,0,0,1,221,128H200a8,8,0,0,0,0,16h23.67c.21,2.65.33,5.31.33,8Z"/></svg></div><div class="lbl">Conso clients</div><div class="val num" id="s-used">—</div></div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <div class="row sb" style="margin-bottom:14px"><h2 style="font-size:16px;font-weight:650">Générer un code</h2></div>
-      <div class="form-grid">
-        <div><label class="sm b mut">Forfait</label><select class="inp" id="g-plan" style="margin-top:6px"><option value="">— Personnalisé —</option></select></div>
-        <div><label class="sm b mut">Quantité</label><input class="inp" id="g-qty" type="number" min="1" max="20" value="1" style="margin-top:6px"></div>
-        <div id="g-custom-gb"><label class="sm b mut">Quota (Go)</label><input class="inp" id="g-gb" type="text" inputmode="decimal" placeholder="ex. 0.5" value="10" style="margin-top:6px"></div>
-        <div id="g-custom-d"><label class="sm b mut">Durée (jours)</label><input class="inp" id="g-days" type="number" min="0" value="30" style="margin-top:6px"></div>
-        <div style="grid-column:1/-1"><label class="sm b mut">Nom du client (optionnel)</label><input class="inp" id="g-name" placeholder="Ex. Client Paul" style="margin-top:6px"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="dash" class="on">Tableau de bord</button>
+      <button data-tab="new">Créer un code</button>
+      <button data-tab="clients">Mes clients <span class="cnt" id="cnt-clients"></span></button>
+      <button data-tab="vouchers">Bons de recharge <span class="cnt" id="cnt-vouchers"></span></button>
+    </nav>
+
+    <!-- ===== Tableau de bord ===== -->
+    <section id="tab-dash">
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat"><div class="lbl">Crédit restant</div><div class="val num" id="s-credit">—</div><div class="xs mut" id="s-credit-sub">&nbsp;</div></div>
+        <div class="stat"><div class="lbl">Clients connectés</div><div class="val num" id="s-online" style="color:var(--ac)">—</div><div class="xs mut" id="s-online-sub">VPN allumé en ce moment</div></div>
+        <div class="stat"><div class="lbl">Codes actifs</div><div class="val num" id="s-active">—</div><div class="xs mut" id="s-codes-sub">&nbsp;</div></div>
+        <div class="stat"><div class="lbl">Go vendus (codes)</div><div class="val num" id="s-sold">—</div><div class="xs mut">quota total attribué</div></div>
+        <div class="stat"><div class="lbl">Conso de mes clients</div><div class="val num" id="s-used">—</div><div class="xs mut" id="s-used-sub">&nbsp;</div></div>
+        <div class="stat"><div class="lbl">Bons de recharge</div><div class="val num" id="s-vouchers">—</div><div class="xs mut" id="s-vouchers-sub">&nbsp;</div></div>
       </div>
-      <button class="btn pri" id="g-submit" style="margin-top:14px;width:100%">Générer</button>
-      <div id="g-result"></div>
-    </div>
-    <div class="card">
-      <div class="row sb" style="margin-bottom:14px"><h2 style="font-size:16px;font-weight:650">Mes clients</h2><button class="btn sm ghost" id="refresh"><svg class="i18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></svg></button></div>
-      <div class="tbl-wrap"><table><thead><tr><th>Client / Code</th><th>HWID</th><th>Forfait</th><th>Conso</th><th>État</th><th>Gérer</th></tr></thead><tbody id="clients-body"></tbody></table></div>
-    </div>
+      <div class="card" id="alerts-card" style="margin-bottom:14px"></div>
+      <div class="card" style="margin-bottom:14px"><div class="row sb" style="margin-bottom:10px"><h2 class="h2">Ventes · 14 derniers jours (Go débités)</h2><span class="sm mut num" id="sales-total"></span></div><div id="sales-chart"></div></div>
+      <div class="grid g2">
+        <div class="card"><h2 class="h2" style="margin-bottom:10px">Répartition de mes codes</h2><div class="grid g2" style="gap:10px" id="dist"></div></div>
+        <div class="card"><div class="row sb" style="margin-bottom:6px"><h2 class="h2">Derniers codes créés</h2><button class="btn sm ghost" data-goto="clients">Tout voir</button></div><div id="recent"></div></div>
+      </div>
+    </section>
+
+    <!-- ===== Créer un code ===== -->
+    <section id="tab-new" class="hide">
+      <div class="card">
+        <div class="row sb" style="margin-bottom:14px"><h2 class="h2">Nouveau(x) code(s) client</h2></div>
+        <div class="form-grid">
+          <div><label class="lb">Forfait (pré-remplissage)</label><select class="inp" id="g-plan"><option value="">— Configuration manuelle —</option></select></div>
+          <div><label class="lb">Quantité (1 à 20)</label><input class="inp" id="g-qty" type="number" min="1" max="20" value="1"></div>
+          <div><label class="lb">Nom du client (optionnel)</label><input class="inp" id="g-name" placeholder="Ex. Client Paul"></div>
+          <div><label class="lb">HWID de l'appareil (optionnel)</label><input class="inp mono" id="g-hwid" placeholder="Lier le code à un téléphone" autocapitalize="off" spellcheck="false"></div>
+          <div><label class="lb">Quota (Go · décimal possible, ex. 0.2 = 200 Mo)</label><input class="inp" id="g-gb" type="text" inputmode="decimal" value="10"></div>
+          <div><label class="lb">Mode de quota</label><select class="inp" id="g-mode"><option value="commun">Quota commun (partagé)</option><option value="individuel">Quota individuel</option><option value="diviser">Diviser entre appareils</option></select></div>
+          <div><label class="lb">Max appareils</label><input class="inp" id="g-maxdev" type="number" min="1" max="10" value="1"></div>
+          <div class="grid g2" style="gap:8px"><div><label class="lb">Débit ↓ (Mbps · 0 = max)</label><input class="inp" id="g-down" type="number" min="0" value="0"></div><div><label class="lb">Débit ↑ (Mbps)</label><input class="inp" id="g-up" type="number" min="0" value="0"></div></div>
+          <div><label class="lb">Serveur principal</label><select class="inp" id="g-srv"><option value="">⚡ Automatique</option></select></div>
+          <div><label class="lb">Serveur de secours</label><select class="inp" id="g-srv2"><option value="">⚡ Automatique</option></select></div>
+          <div class="full"><label class="lb">Durée du compte (0 partout = sans expiration)</label><div class="grid g4" style="gap:8px">
+            <div><input class="inp" id="g-d" type="number" min="0" value="30" aria-label="Jours"><span class="xs mut">jours</span></div>
+            <div><input class="inp" id="g-h" type="number" min="0" value="0" aria-label="Heures"><span class="xs mut">heures</span></div>
+            <div><input class="inp" id="g-min" type="number" min="0" value="0" aria-label="Minutes"><span class="xs mut">minutes</span></div>
+            <div><input class="inp" id="g-sec" type="number" min="0" value="0" aria-label="Secondes"><span class="xs mut">secondes</span></div></div></div>
+        </div>
+        <div class="costbox" id="g-cost"></div>
+        <button class="btn pri block" id="g-submit" style="margin-top:12px">Générer le(s) code(s)</button>
+        <div id="g-result"></div>
+      </div>
+    </section>
+
+    <!-- ===== Mes clients ===== -->
+    <section id="tab-clients" class="hide">
+      <div class="row wrap" style="gap:10px;margin-bottom:12px">
+        <input class="inp grow" id="c-q" placeholder="Rechercher : nom, code, HWID…" style="min-width:200px">
+        <div class="seg" id="c-filter"><button data-f="all" class="on">Tous</button><button data-f="online">🟢 En ligne</button><button data-f="actif">Actifs</button><button data-f="pause">Pause</button><button data-f="expire">Expirés</button><button data-f="revoque">Révoqués</button></div>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>Client / Code</th><th>HWID</th><th>Forfait</th><th>Conso</th><th>État / Expire</th><th>Gérer</th></tr></thead><tbody id="clients-body"></tbody></table></div>
+    </section>
+
+    <!-- ===== Bons de recharge ===== -->
+    <section id="tab-vouchers" class="hide">
+      <div class="card" style="margin-bottom:14px">
+        <h2 class="h2" style="margin-bottom:6px">Créer un bon de recharge DATA</h2>
+        <p class="sm mut" style="margin-bottom:14px">Le client saisit le code <span class="mono">DATA-XXXX-XXXX</span> dans l'app : le volume s'ajoute à sa config active. Le volume est débité de votre crédit (1 Go = 1024 Mo) et remboursé si vous annulez un bon inutilisé.</p>
+        <div class="form-grid">
+          <div class="full"><label class="lb">Volume</label><div class="row wrap" style="gap:6px;margin-bottom:8px" id="v-presets"><button class="btn sm" data-mo="200">200 Mo</button><button class="btn sm" data-mo="500">500 Mo</button><button class="btn sm" data-mo="1024">1 Go</button><button class="btn sm" data-mo="2048">2 Go</button><button class="btn sm" data-mo="5120">5 Go</button><button class="btn sm" data-mo="10240">10 Go</button></div><input class="inp" id="v-mo" type="number" min="10" value="1024"><span class="xs mut">en Mo</span></div>
+          <div><label class="lb">Quantité (1 à 20)</label><input class="inp" id="v-qty" type="number" min="1" max="20" value="1"></div>
+          <div><label class="lb">Validité (jours · 0 = illimitée)</label><input class="inp" id="v-valid" type="number" min="0" value="30"></div>
+          <div><label class="lb">HWID réservé (optionnel)</label><input class="inp mono" id="v-hwid" placeholder="Utilisable par cet appareil seulement" autocapitalize="off" spellcheck="false"></div>
+          <div><label class="lb">Note (optionnel)</label><input class="inp" id="v-note" placeholder="Ex. Client Paul"></div>
+        </div>
+        <div class="costbox" id="v-cost"></div>
+        <button class="btn pri block" id="v-submit" style="margin-top:12px">Créer le(s) bon(s)</button>
+        <div id="v-result"></div>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Volume</th><th>HWID</th><th>État</th><th>Créé</th><th></th></tr></thead><tbody id="vouchers-body"></tbody></table></div>
+    </section>
   </div>
 </div>
+<div class="overlay" id="modal-ov"><div class="modal" id="modal"></div></div>
 <div id="toast"></div>
-
 <script>
 "use strict";
 const API_BASE = ""; // même origine que l'API. Si le portail est hébergé ailleurs, mets ici l'URL de ton API Vercel.
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const GO=1073741824;
+const r3=n=>Math.round((+n||0)*1000)/1000;
+const numGb=v=>{const n=parseFloat(String(v??"").replace(",","."));return n>0?r3(n):0};
 function fmtB(b){b=Math.max(0,+b||0);if(b>=GO)return (b/GO).toFixed(2)+" Go";if(b>=1048576)return (b/1048576).toFixed(1)+" Mo";if(b>=1024)return (b/1024).toFixed(0)+" Ko";return Math.round(b)+" o"}
-function fmtExp(iso){if(!iso)return "Illimité";const d=new Date(iso).getTime()-Date.now();if(d<=0)return "Expiré";const j=Math.floor(d/864e5),h=Math.floor(d%864e5/36e5);return j>0?j+"j "+h+"h":h+"h"}
-let TOK=localStorage.getItem("ls_reseller_tok")||"", PLANS=[];
-let tt;function toast(m,k=""){const t=$("toast");t.textContent=m;t.className=k;requestAnimationFrame(()=>t.classList.add("on"));clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
+const fmtGo=g=>r3(g)+" Go";
+function fmtExp(iso){if(!iso)return "Sans expiration";const d=new Date(iso).getTime()-Date.now();if(d<=0)return "Expiré";const j=Math.floor(d/864e5),h=Math.floor(d%864e5/36e5),m=Math.floor(d%36e5/6e4);return j>0?j+"j "+h+"h":h>0?h+"h "+m+"min":m+" min"}
+function fmtDate(iso){if(!iso)return "—";const d=new Date(iso),z=n=>String(n).padStart(2,"0");return `${z(d.getDate())}/${z(d.getMonth()+1)} ${z(d.getHours())}:${z(d.getMinutes())}`}
+const tz=()=>-new Date().getTimezoneOffset()*60;
+let TOK=localStorage.getItem("ls_reseller_tok")||"", PLANS=[], ME=null, CLIENTS=[], VOUCHERS=[], cFilter="all";
+let tt;function toast(m,k=""){const t=$("toast");t.textContent=m;t.className=k;requestAnimationFrame(()=>t.classList.add("on"));clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),3000)}
 async function api(path,opts={}){
   const h=Object.assign({"content-type":"application/json"},opts.headers||{});
   if(TOK)h["authorization"]="Bearer "+TOK;
@@ -119,6 +200,7 @@ async function api(path,opts={}){
   if(r.status===401){logout();throw new Error("Session expirée");}
   return d;
 }
+function copy(t){navigator.clipboard&&navigator.clipboard.writeText(t);toast("Copié : "+t,"ok")}
 function logout(){TOK="";localStorage.removeItem("ls_reseller_tok");$("app").classList.add("hide");$("login").style.display="flex"}
 $("logout").addEventListener("click",logout);
 
@@ -132,77 +214,153 @@ $("login-form").addEventListener("submit",async e=>{
   finally{b.disabled=false;b.textContent="Se connecter"}
 });
 
+/* ---------- onglets ---------- */
+function showTab(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["dash","new","clients","vouchers"].forEach(x=>$("tab-"+x).classList.toggle("hide",x!==t));if(t==="new")updCost();if(t==="vouchers")updVCost()}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)showTab(b.dataset.tab)});
+document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)showTab(g.dataset.goto)});
+
+/* ---------- modale ---------- */
+function openModal(html){$("modal").innerHTML=html;$("modal-ov").classList.add("on")}
+function closeModal(){$("modal-ov").classList.remove("on")}
+$("modal-ov").addEventListener("click",e=>{if(e.target.id==="modal-ov"||e.target.closest("[data-close]"))closeModal()});
+
+/* ---------- chargement ---------- */
 async function enter(){
   $("login").style.display="none";$("app").classList.remove("hide");
-  await Promise.all([loadMe(),loadPlans(),loadClients()]);
+  await Promise.all([loadMe(),loadPlans(),loadClients(),loadVouchers()]);
 }
+async function loadAll(){await Promise.all([loadMe(),loadClients(),loadVouchers()])}
 async function loadMe(){
-  const d=await api("/api/reseller/me");if(!d.ok)return;
-  $("r-name").textContent=d.reseller.name;
-  $("credit-pill").textContent=d.reseller.credit_gb+" Go";
-  $("s-credit").textContent=d.reseller.credit_gb+" Go";
-  $("s-codes").textContent=d.reseller.codes_sold+(d.reseller.max_codes?(" / "+d.reseller.max_codes):"");
-  $("s-used").textContent=fmtB(d.stats.used_bytes);
+  const d=await api("/api/reseller/me?tz="+tz());if(!d.ok)return;ME=d;
+  const R=d.reseller,S=d.stats;
+  $("r-name").textContent=R.name+(R.username?" · @"+R.username:"");
+  $("credit-pill").textContent=r3(R.credit_gb)+" Go";
+  $("s-credit").textContent=r3(R.credit_gb)+" Go";
+  $("s-credit-sub").textContent=R.max_codes?`Codes : ${R.codes_sold} / ${R.max_codes}`:`${R.codes_sold} code(s) créé(s) · sans limite`;
+  $("s-online").textContent=S.live_tracking===false?"—":S.online;
+  $("s-online-sub").textContent=S.live_tracking===false?"suivi indisponible (voir l'admin)":"VPN allumé en ce moment";
+  $("s-active").textContent=S.by_state.actif+" / "+S.codes;
+  $("s-codes-sub").textContent=`${S.by_state.pause} en pause · ${S.by_state.expire} expiré(s)`;
+  $("s-sold").textContent=fmtGo(S.sold_gb);
+  $("s-used").textContent=fmtB(S.used_bytes);
+  $("s-used-sub").textContent=S.sold_gb>0?Math.round(S.used_bytes/(S.sold_gb*GO)*100)+" % du quota vendu":"\u00a0";
+  $("s-vouchers").textContent=S.vouchers;
+  $("s-vouchers-sub").textContent=`${S.vouchers_used} utilisé(s) · ${fmtGo(S.vouchers_gb)} au total`;
+  const col=l=>l==="bad"?"var(--bad)":l==="warn"?"var(--warn)":"var(--info)";
+  $("alerts-card").innerHTML=`<div class="row" style="gap:10px"><b class="sm grow">Alertes</b><span class="xs mut">${d.alerts.length?d.alerts.length+" active(s)":"Tout va bien ✓"}</span></div>`+d.alerts.map(a=>`<div class="row" style="gap:10px;padding:8px 0 0"><span style="width:8px;height:8px;border-radius:50%;background:${col(a.level)};flex:none"></span><span class="sm">${esc(a.text)}</span></div>`).join("");
+  // ventes 14 j (barres)
+  const mx=Math.max(0.001,...d.sales.map(x=>x.gb)),days=["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
+  $("sales-total").textContent=fmtGo(r3(d.sales.reduce((a,x)=>a+x.gb,0)))+" · "+d.sales.reduce((a,x)=>a+x.codes,0)+" code(s)";
+  $("sales-chart").innerHTML=`<div class="bars">${d.sales.map(x=>`<div class="bar-col" title="${new Date(x.t).toLocaleDateString("fr-FR")} : ${fmtGo(x.gb)} · ${x.codes} code(s)"><div class="bar-v num">${x.gb?fmtGo(x.gb):""}</div><div class="bar-b" style="height:${x.gb?Math.max(4,x.gb/mx*100):0}%"></div><div class="bar-l">${days[new Date(x.t).getDay()]}<br>${new Date(x.t).getDate()}</div></div>`).join("")}</div>`;
+  const B=S.by_state,k=(l,v,c)=>`<div class="kpi"><span class="xs mut">${l}</span><span class="v num" style="color:${c}">${v}</span></div>`;
+  $("dist").innerHTML=k("Actifs",B.actif,"var(--ac)")+k("En pause",B.pause,"var(--warn)")+k("Expirés",B.expire,"var(--bad)")+k("Révoqués",B.revoque,"var(--mut)");
+  $("recent").innerHTML=d.recent.length?d.recent.map(c=>`<div class="lrow"><div class="grow"><div class="b sm ell">${esc(c.name||"Client")}</div><div class="xs mut mono">${esc(c.code)}</div></div><div class="xs mut num" style="text-align:right">${fmtGo(c.gb)}<br>${fmtDate(c.created_at)}</div></div>`).join(""):'<div class="empty">Aucun code pour le moment.</div>';
+  const so=v=>`<option value="">⚡ Automatique</option>`+d.servers.map(s=>`<option value="${s.id}" ${String(s.id)===v?"selected":""}>${esc(s.name)}</option>`).join("");
+  const a=$("g-srv").value,b=$("g-srv2").value;$("g-srv").innerHTML=so(a);$("g-srv2").innerHTML=so(b);
+  updCost();updVCost();
 }
 async function loadPlans(){
   const d=await api("/api/plans");PLANS=d.plans||[];
-  $("g-plan").innerHTML='<option value="">— Personnalisé —</option>'+PLANS.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.gb} Go · ${p.duration_days}j</option>`).join("");
+  $("g-plan").innerHTML='<option value="">— Configuration manuelle —</option>'+PLANS.map(p=>`<option value="${p.id}">${esc(p.name)} · ${fmtGo(p.gb)} · ${p.duration_days}j</option>`).join("");
 }
-function toggleCustom(){const on=!$("g-plan").value;$("g-custom-gb").style.display=on?"":"none";$("g-custom-d").style.display=on?"":"none"}
-$("g-plan").addEventListener("change",toggleCustom);
-async function loadClients(){
-  const d=await api("/api/reseller/clients");const rows=d.clients||[];
-  $("clients-body").innerHTML=rows.length?rows.map(c=>`<tr>
-    <td><div class="b">${esc(c.name||"Client")}</div><div class="xs mut mono">${esc(c.code)}</div></td>
-    <td class="mono">${c.hwid?esc(c.hwid):'<span class="mut">non lié</span>'}</td>
-    <td class="sm">${esc(c.plan||"—")}</td>
-    <td class="sm num">${fmtB(c.used_bytes)} / ${c.gb?c.gb+" Go":"∞"}</td>
-    <td>${c.state==="actif"?'<span class="tag t-ac">Actif</span>':c.state==="pause"?'<span class="tag t-warn">Pause</span>':'<span class="tag t-mut">'+esc(c.state)+'</span>'} <span class="xs mut">${fmtExp(c.expires_at)}</span></td>
-    <td><div class="row gap6" style="flex-wrap:wrap">
-      <button class="btn sm" data-copy="${esc(c.code)}" title="Copier le code">Copier</button>
-      <button class="btn sm" data-act="addgo" data-id="${c.id}" title="Ajouter des Go (débite votre crédit)">+Go</button>
-      <button class="btn sm" data-act="extend" data-id="${c.id}" title="Prolonger de 30 jours">+30j</button>
-      <button class="btn sm" data-act="${c.state==="pause"?"resume":"pause"}" data-id="${c.id}">${c.state==="pause"?"Reprendre":"Pause"}</button>
-      <button class="btn sm" data-act="rename" data-id="${c.id}" data-name="${esc(c.name||"")}">Renommer</button>
-      <button class="btn sm danger" data-act="revoke" data-id="${c.id}">Révoquer</button>
-    </div></td>
-  </tr>`).join(""):`<tr><td colspan="6"><div class="empty">Aucun client pour le moment. Générez votre premier code ci-dessus.</div></td></tr>`;
+$("g-plan").addEventListener("change",()=>{const p=PLANS.find(x=>String(x.id)===$("g-plan").value);if(p){$("g-gb").value=p.gb;$("g-d").value=p.duration_days||0;$("g-h").value=0;$("g-min").value=0;$("g-sec").value=0;if(p.max_devices)$("g-maxdev").value=p.max_devices}updCost()});
+
+/* ---------- création de code ---------- */
+const durS=()=>(+$("g-d").value||0)*86400+(+$("g-h").value||0)*3600+(+$("g-min").value||0)*60+(+$("g-sec").value||0);
+function durTxt(s){if(!s)return "sans expiration";const p=[];const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;if(d)p.push(d+" j");if(h)p.push(h+" h");if(m)p.push(m+" min");if(x)p.push(x+" s");return p.join(" ")}
+function updCost(){
+  if(!ME)return;const q=Math.min(20,Math.max(1,+$("g-qty").value||1)),gb=numGb($("g-gb").value),cost=r3(gb*q),left=r3(ME.reseller.credit_gb-cost);
+  $("g-cost").className="costbox"+(!gb||left<0?" bad":"");
+  $("g-cost").innerHTML=!gb?"Indiquez un quota (le crédit est débité du quota, un code illimité n'est pas possible)":`Coût : <b>${fmtGo(cost)}</b> (${q} × ${fmtGo(gb)}) · durée ${durTxt(durS())} · crédit après : <b>${left} Go</b>${left<0?" · crédit insuffisant":""}`;
 }
-async function clientAction(id,action,extra={}){
-  try{
-    const d=await api("/api/reseller/client-action",{method:"POST",body:JSON.stringify({id,action,...extra})});
-    if(!d.ok){toast(d.error||"Échec","bad");return}
-    toast("Mis à jour","ok");loadMe();loadClients();
-  }catch(_){toast("Serveur injoignable","bad")}
-}
-$("clients-body").addEventListener("click",e=>{
-  const cp=e.target.closest("[data-copy]");
-  if(cp){navigator.clipboard&&navigator.clipboard.writeText(cp.dataset.copy);toast("Code copié","ok");return}
-  const b=e.target.closest("[data-act]");if(!b)return;
-  const id=+b.dataset.id,act=b.dataset.act;
-  if(act==="addgo"){const g=prompt("Combien de Go ajouter ? (débite votre crédit)","1");if(!g)return;clientAction(id,"addgo",{gb:String(g).replace(",",".")})}
-  else if(act==="extend"){clientAction(id,"extend",{days:30})}
-  else if(act==="rename"){const n=prompt("Nouveau nom du client :",b.dataset.name||"");if(n===null)return;clientAction(id,"rename",{name:n})}
-  else if(act==="revoke"){if(confirm("Révoquer ce code ? Le client sera déconnecté."))clientAction(id,"revoke")}
-  else clientAction(id,act);
-});
-$("refresh").addEventListener("click",()=>{loadMe();loadClients();toast("Actualisé","ok")});
+["g-qty","g-gb","g-d","g-h","g-min","g-sec"].forEach(id=>$(id).addEventListener("input",updCost));
 $("g-submit").addEventListener("click",async()=>{
   const b=$("g-submit");b.disabled=true;b.textContent="Génération…";
-  const body={qty:+$("g-qty").value||1,name:$("g-name").value.trim()};
-  if($("g-plan").value)body.plan_id=+$("g-plan").value;else{body.gb=String($("g-gb").value).replace(",",".");body.days=+$("g-days").value||0}
+  const body={qty:+$("g-qty").value||1,name:$("g-name").value.trim(),hwid:$("g-hwid").value.trim(),gb:String($("g-gb").value).replace(",","."),duration_s:durS(),mode:$("g-mode").value,max_devices:+$("g-maxdev").value||1,down:+$("g-down").value||0,up:+$("g-up").value||0,server_id:$("g-srv").value||null,server_backup:$("g-srv2").value||null};
+  if($("g-plan").value)body.plan_id=+$("g-plan").value;
   try{
     const d=await api("/api/reseller/generate",{method:"POST",body:JSON.stringify(body)});
-    if(!d.ok){toast(d.error||"Échec","bad");$("g-result").innerHTML="";return}
-    $("g-result").innerHTML=d.created.map(c=>`<div class="codebox"><span class="mono grow">${esc(c.code)}</span><button class="btn sm" data-copy="${esc(c.code)}">Copier</button></div>`).join("");
-    toast(d.created.length+" code(s) généré(s) · reste "+d.credit_left+" Go","ok");
-    loadMe();loadClients();
+    if(!d.ok){toast(d.error||"Échec","bad");return}
+    $("g-result").innerHTML=`<p class="sm mut" style="margin-top:14px">${d.created.length} code(s) créé(s) · ${fmtGo(d.debited_gb)} débité(s). Donnez le code au client : il le saisit dans l'app.</p>`+d.created.map(c=>`<div class="codebox"><span class="grow"><span class="mono b">${esc(c.code)}</span> <span class="xs mut">${esc(c.client_name)} · ${fmtGo(c.gb)} · ${fmtExp(c.expires_at)}</span></span><button class="btn sm" data-copy="${esc(c.code)}">Copier</button></div>`).join("");
+    toast(d.created.length+" code(s) généré(s) · reste "+r3(d.credit_left)+" Go","ok");
+    $("g-hwid").value="";loadAll();
   }catch(_){toast("Serveur injoignable","bad")}
-  finally{b.disabled=false;b.textContent="Générer"}
+  finally{b.disabled=false;b.textContent="Générer le(s) code(s)"}
 });
-$("g-result").addEventListener("click",e=>{const btn=e.target.closest("[data-copy]");if(btn){navigator.clipboard&&navigator.clipboard.writeText(btn.dataset.copy);toast("Code copié","ok")}});
+
+/* ---------- clients ---------- */
+async function loadClients(){const d=await api("/api/reseller/clients");CLIENTS=d.clients||[];$("cnt-clients").textContent=CLIENTS.length||"";renderClients()}
+const stTag=s=>s==="actif"?'<span class="tag t-ac">Actif</span>':s==="pause"?'<span class="tag t-warn">Pause</span>':s==="expire"?'<span class="tag t-bad">Expiré</span>':'<span class="tag t-mut">Révoqué</span>';
+function renderClients(){
+  const q=$("c-q").value.trim().toLowerCase();
+  const rows=CLIENTS.filter(c=>(cFilter==="all"||(cFilter==="online"?c.online>0:c.state===cFilter))&&(!q||[c.name,c.code,c.hwid,c.plan].some(v=>String(v||"").toLowerCase().includes(q))));
+  $("clients-body").innerHTML=rows.length?rows.map(c=>{const pct=c.gb?Math.min(100,c.used_bytes/(c.gb*GO)*100):0;const dead=c.state==="revoque";return `<tr>
+    <td><div class="row" style="gap:8px"><span class="dot ${c.online?"on":""}" title="${c.online?"Connecté au VPN":"Hors ligne"}"></span><div><div class="b">${esc(c.name||"Client")}</div><div class="xs mut mono">${esc(c.code)}</div></div></div></td>
+    <td class="mono xs">${c.hwid?esc(c.hwid):'<span class="mut">non lié</span>'}</td>
+    <td class="sm">${esc(c.plan||"—")}<div class="xs mut">${c.max_devices>1?c.max_devices+" appareils · ":""}${c.down||c.up?`${c.down||"max"}/${c.up||"max"} Mbps`:"débit max"}</div></td>
+    <td style="min-width:140px"><div class="sm num">${fmtB(c.used_bytes)} / ${fmtGo(c.gb)}</div><div class="pbar"><i style="width:${pct?Math.max(2,pct):0}%;background:${pct>=95?"var(--bad)":pct>=80?"var(--warn)":"var(--ac)"}"></i></div></td>
+    <td>${stTag(c.state)}<div class="xs mut">${fmtExp(c.expires_at)}</div></td>
+    <td><div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn sm" data-copy="${esc(c.code)}">Copier</button>
+      ${dead?"":`<button class="btn sm" data-act="addgo" data-id="${c.id}" title="Ajouter des Go (débite votre crédit)">+Go</button>
+      <button class="btn sm" data-act="extend" data-id="${c.id}" title="Prolonger la durée">Prolonger</button>
+      <button class="btn sm" data-act="hwid" data-id="${c.id}" title="Lier / délier un appareil">HWID</button>
+      <button class="btn sm" data-act="${c.state==="pause"?"resume":"pause"}" data-id="${c.id}">${c.state==="pause"?"Reprendre":"Pause"}</button>
+      <button class="btn sm" data-act="rename" data-id="${c.id}">Renommer</button>
+      <button class="btn sm danger" data-act="revoke" data-id="${c.id}">Révoquer</button>`}
+    </div></td></tr>`}).join(""):`<tr><td colspan="6"><div class="empty">${CLIENTS.length?"Aucun client ne correspond.":"Aucun client pour le moment. Créez votre premier code dans l'onglet « Créer un code »."}</div></td></tr>`;
+}
+$("c-q").addEventListener("input",renderClients);
+$("c-filter").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;cFilter=b.dataset.f;document.querySelectorAll("#c-filter button").forEach(x=>x.classList.toggle("on",x===b));renderClients()});
+async function clientAction(id,action,extra={}){
+  try{const d=await api("/api/reseller/client-action",{method:"POST",body:JSON.stringify({id,action,...extra})});
+    if(!d.ok){toast(d.error||"Échec","bad");return false}
+    toast("Mis à jour","ok");closeModal();loadAll();return true}catch(_){toast("Serveur injoignable","bad");return false}
+}
+$("clients-body").addEventListener("click",e=>{
+  const cp=e.target.closest("[data-copy]");if(cp){copy(cp.dataset.copy);return}
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const id=+b.dataset.id,act=b.dataset.act,c=CLIENTS.find(x=>x.id===id)||{};
+  const head=t=>`<div class="modal-h"><h3>${t}</h3><button class="btn sm ghost" data-close>✕</button></div><p class="sm mut" style="margin-bottom:12px">${esc(c.name||"Client")} · <span class="mono">${esc(c.code)}</span></p>`;
+  if(act==="addgo"){openModal(head("Ajouter des Go")+`<label class="lb">Go à ajouter (débités de votre crédit : ${ME?r3(ME.reseller.credit_gb):"?"} Go)</label><input class="inp" id="m-gb" inputmode="decimal" value="1"><button class="btn pri block" id="m-ok" style="margin-top:14px">Ajouter</button>`);$("m-ok").onclick=()=>clientAction(id,"addgo",{gb:String($("m-gb").value).replace(",",".")})}
+  else if(act==="extend"){if(!c.expires_at){toast("Ce code n'a pas de date d'expiration","bad");return}openModal(head("Prolonger la durée")+`<p class="xs mut" style="margin-bottom:8px">Expire actuellement : ${fmtExp(c.expires_at)}. Si déjà expiré, la durée part de maintenant.</p><div class="grid g4" style="gap:8px"><div><input class="inp" id="m-d" type="number" min="0" value="30"><span class="xs mut">jours</span></div><div><input class="inp" id="m-h" type="number" min="0" value="0"><span class="xs mut">heures</span></div><div><input class="inp" id="m-m" type="number" min="0" value="0"><span class="xs mut">minutes</span></div><div><input class="inp" id="m-s" type="number" min="0" value="0"><span class="xs mut">secondes</span></div></div><button class="btn pri block" id="m-ok" style="margin-top:14px">Prolonger</button>`);$("m-ok").onclick=()=>{const s=(+$("m-d").value||0)*86400+(+$("m-h").value||0)*3600+(+$("m-m").value||0)*60+(+$("m-s").value||0);if(!s){toast("Indiquez une durée","bad");return}clientAction(id,"extend",{duration_s:s})}}
+  else if(act==="hwid"){openModal(head("Appareil lié (HWID)")+`<label class="lb">HWID (vide = délier : le code pourra être activé sur un autre appareil)</label><input class="inp mono" id="m-hw" value="${esc(c.hwid||"")}" autocapitalize="off" spellcheck="false"><button class="btn pri block" id="m-ok" style="margin-top:14px">Enregistrer</button>`);$("m-ok").onclick=()=>clientAction(id,"hwid",{hwid:$("m-hw").value.trim()})}
+  else if(act==="rename"){openModal(head("Renommer")+`<input class="inp" id="m-n" value="${esc(c.name||"")}"><button class="btn pri block" id="m-ok" style="margin-top:14px">Enregistrer</button>`);$("m-ok").onclick=()=>clientAction(id,"rename",{name:$("m-n").value.trim()})}
+  else if(act==="revoke"){if(confirm("Révoquer ce code ? Le client sera déconnecté. Le crédit n'est pas remboursé."))clientAction(id,"revoke")}
+  else clientAction(id,act);
+});
+
+/* ---------- bons de recharge ---------- */
+async function loadVouchers(){const d=await api("/api/reseller/data-codes");VOUCHERS=d.ok?d.items:[];$("cnt-vouchers").textContent=VOUCHERS.filter(v=>!v.used).length||"";
+  if(!d.ok){$("vouchers-body").innerHTML=`<tr><td colspan="6"><div class="empty">${esc(d.error||"Indisponible")}</div></td></tr>`;return}
+  $("vouchers-body").innerHTML=VOUCHERS.length?VOUCHERS.map(v=>`<tr><td><span class="mono b">${esc(v.code)}</span>${v.note?`<div class="xs mut">${esc(v.note)}</div>`:""}</td><td class="num">${v.mo>=1024?r3(v.mo/1024)+" Go":v.mo+" Mo"}</td><td class="mono xs">${v.hwid?esc(v.hwid):'<span class="mut">tous</span>'}</td><td>${v.used?`<span class="tag t-mut">Utilisé</span><div class="xs mut">${fmtDate(v.used_at)}</div>`:'<span class="tag t-ac">Disponible</span>'}${!v.used&&v.valid_days?`<div class="xs mut">valable ${v.valid_days} j</div>`:""}</td><td class="xs mut">${fmtDate(v.created_at)}</td><td><div class="row" style="gap:6px"><button class="btn sm" data-copy="${esc(v.code)}">Copier</button>${v.used?"":`<button class="btn sm danger" data-vdel="${esc(v.code)}" title="Annuler et rembourser">Annuler</button>`}</div></td></tr>`).join(""):'<tr><td colspan="6"><div class="empty">Aucun bon de recharge pour le moment.</div></td></tr>';
+}
+function updVCost(){if(!ME)return;const mo=Math.max(0,+$("v-mo").value||0),q=Math.min(20,Math.max(1,+$("v-qty").value||1)),cost=r3(mo*q/1024),left=r3(ME.reseller.credit_gb-cost);$("v-cost").className="costbox"+(left<0||mo<10?" bad":"");$("v-cost").innerHTML=mo<10?"Volume minimum : 10 Mo":`Coût : <b>${cost} Go</b> (${q} × ${mo} Mo) · crédit après : <b>${left} Go</b>${left<0?" · crédit insuffisant":""}`}
+["v-mo","v-qty"].forEach(id=>$(id).addEventListener("input",updVCost));
+$("v-presets").addEventListener("click",e=>{const b=e.target.closest("[data-mo]");if(b){$("v-mo").value=b.dataset.mo;updVCost()}});
+$("v-submit").addEventListener("click",async()=>{
+  const b=$("v-submit");b.disabled=true;b.textContent="Création…";
+  try{const d=await api("/api/reseller/data-codes",{method:"POST",body:JSON.stringify({mo:+$("v-mo").value||0,qty:+$("v-qty").value||1,valid_days:+$("v-valid").value||0,hwid:$("v-hwid").value.trim(),note:$("v-note").value.trim()})});
+    if(!d.ok){toast(d.error||"Échec","bad");return}
+    $("v-result").innerHTML=`<p class="sm mut" style="margin-top:14px">${d.created.length} bon(s) créé(s) · ${d.debited_gb} Go débité(s).</p>`+d.created.map(c=>`<div class="codebox"><span class="mono b grow">${esc(c.code)}</span><button class="btn sm" data-copy="${esc(c.code)}">Copier</button></div>`).join("");
+    toast(d.created.length+" bon(s) créé(s) · reste "+r3(d.credit_left)+" Go","ok");loadAll();
+  }catch(_){toast("Serveur injoignable","bad")}finally{b.disabled=false;b.textContent="Créer le(s) bon(s)"}
+});
+$("vouchers-body").addEventListener("click",async e=>{
+  const cp=e.target.closest("[data-copy]");if(cp){copy(cp.dataset.copy);return}
+  const del=e.target.closest("[data-vdel]");if(!del)return;
+  if(!confirm("Annuler ce bon ? Il ne sera plus utilisable et le volume est remboursé sur votre crédit."))return;
+  const d=await api("/api/reseller/data-codes?code="+encodeURIComponent(del.dataset.vdel),{method:"DELETE"});
+  if(!d.ok){toast(d.error||"Échec","bad");return}toast("Bon annulé · +"+d.refunded_gb+" Go remboursés","ok");loadAll();
+});
+["g-result","v-result"].forEach(id=>$(id).addEventListener("click",e=>{const c=e.target.closest("[data-copy]");if(c)copy(c.dataset.copy)}));
+
+/* ---------- actualisation ---------- */
+$("refresh").addEventListener("click",()=>{loadAll().then(()=>toast("Actualisé","ok"))});
+const busy=()=>$("modal-ov").classList.contains("on")||["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName);
+setInterval(()=>{if(TOK&&!document.hidden&&!$("app").classList.contains("hide")&&!busy())loadAll().catch(()=>{})},30000);
 // auto-login si jeton stocké
-if(TOK){api("/api/reseller/me").then(d=>{if(d.ok)enter();else logout()}).catch(logout)}
+if(TOK){api("/api/reseller/me?tz="+tz()).then(d=>{if(d.ok)enter();else logout()}).catch(logout)}
 </script>
 </body>
 </html>
