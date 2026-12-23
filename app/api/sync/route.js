@@ -1,6 +1,7 @@
 import { db } from "../../../lib/supabase.js";
 import { json, bad, assignedItem, configBlob, effState } from "../../../lib/helpers.js";
 import { visibleConfigs, blockedResponse, deviceQuota } from "../../../lib/device.js";
+import { ensureHosts } from "../../../lib/hosts.js";
 export const dynamic = "force-dynamic";
 
 // Requête de l'app (MainActivity.doSync), toutes les ~30 s :
@@ -48,6 +49,7 @@ export async function POST(req) {
   const { data: known } = knownIds.length ? await db.from("configs").select("*").in("id", knownIds) : { data: [] };
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
   const srv = servers || [];
+  if (srv.length) await ensureHosts([...visible, ...(known || []).filter(c => c.hwid === hwid)], srv);
 
   const assigned_configs = [], codes = {}, revs = {}, states = {}, quotas = {};
   for (const c of [...visible, ...(known || [])]) {

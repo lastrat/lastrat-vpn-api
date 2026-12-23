@@ -1,5 +1,6 @@
 import { db } from "../../../lib/supabase.js";
 import { json, bad, configBlob, isExpired } from "../../../lib/helpers.js";
+import { ensureHosts } from "../../../lib/hosts.js";
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
@@ -42,5 +43,6 @@ export async function POST(req) {
 
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
   if (!servers || !servers.length) return bad("Aucun serveur actif : contactez le support");
+  await ensureHosts([cfg], servers); // Host le moins chargé si le serveur en a plusieurs
   return json({ ok: true, cid: cfg.id, rev: cfg.rev || 1, blob: configBlob(cfg, servers, hwid) });
 }

@@ -351,7 +351,7 @@ async function act(promise, okMsg) {
   catch (e) { if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); return false; }
 }
 const srvName = (id) => { const s = store.servers.find(x => x.id == id); return s ? s.name : ''; };
-function mapServer(s) { return { id: s.id, name: s.name, host: s.host, port: s.port, uuid: s.uuid, proto: (s.protocol || '').toUpperCase(), carrier: s.carrier, country: s.country || '', online: s.online || 0, cap: s.capacity, state: s.state, is_global: s.is_global, failover: (s.conn && s.conn.allow_failover) !== false, conn: s.conn || {} }; }
+function mapServer(s) { return { id: s.id, name: s.name, host: s.host, port: s.port, uuid: s.uuid, proto: (s.protocol || '').toUpperCase(), carrier: s.carrier, country: s.country || '', online: s.online || 0, hostLoad: s.host_load || null, cap: s.capacity, state: s.state, is_global: s.is_global, failover: (s.conn && s.conn.allow_failover) !== false, conn: s.conn || {} }; }
 function mapGroup(g) { return { id: g.id, name: g.name, note: g.note || '', hwids: g.hwids || [], configs: g.configs || 0, created: g.created }; }
 function mapPlan(p) { return { id: p.id, name: p.name, price: p.price, gb: p.gb, d: p.duration_days, h: p.duration_hours, m: p.duration_minutes, down: p.down_mbps, up: p.up_mbps, dev: p.max_devices, proto: p.protocols, antip2p: p.anti_p2p, desc: p.description || '', color: p.badge_color || '#3ddc97', active: p.active }; }
 function mapConfig(c) { return { id: c.id, code: c.code, name: c.name, hwid: c.hwid || '', plan: c.plan_name || 'Manuel', gb: c.gb, used: c.used, exp: c.expires_at ? new Date(c.expires_at).getTime() : 0, state: c.state, online: c.online || 0, srv: [srvName(c.server_id), srvName(c.server_backup)].filter(Boolean).join(' + ') || 'Auto', srvMain: srvName(c.server_id), srvBackup: srvName(c.server_backup), mode: c.mode, maxdev: c.max_devices, down_mbps: c.down, up_mbps: c.up, is_global: c.global, group: c.group_id, rev: c.rev, reseller_id: c.reseller_id }; }
@@ -757,6 +757,12 @@ pages.resellers = () => {
     <div class="tbl-wrap"><table><thead><tr><th>Revendeur</th><th>Crédit Go</th><th>Codes vendus</th><th>Conso clients</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="6"><div class="empty">${ic('handshake', 'i40')}Aucun revendeur.</div></td></tr>`}</tbody></table></div>`;
 };
 
+// Répartition des codes entre les Host d'un serveur multi-Host
+function hostLoadHtml(s) {
+  if (!s.hostLoad) return '';
+  const e = Object.entries(s.hostLoad), tot = e.reduce((a, [, n]) => a + n, 0) || 1;
+  return `<div class="xs" style="margin-top:6px;font-family:inherit">${e.map(([h, n]) => `<div class="row gap6" title="${n} code(s) sur ce Host"><span class="mono grow ell" style="max-width:190px">${esc(h)}</span><span class="b num">${n}</span><span style="display:inline-block;width:60px;height:5px;border-radius:5px;background:var(--sf3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(n / tot * 100)}%;background:var(--ac)"></i></span></div>`).join('')}</div>`;
+}
 // Explique un compteur à 0 : migration manquante ou appareils sur une config importée hors panneau
 function srvLiveNote() {
   const L = store.live; if (!LIVE || !L) return '';
@@ -768,11 +774,11 @@ function srvLiveNote() {
 pages.servers = () => {
   const rows = store.servers.map(s => `<tr>
     <td><div class="row gap8"><span class="ava-sq" style="background:var(--ac-soft);color:var(--ac)">${ic('hard-drives', 'i18')}</span><div><b>${esc(s.name)}</b><div class="xs mut">${CARRIERS[s.carrier] || s.carrier}${s.country ? ' · ' + esc(s.country) : ''}</div></div></div></td>
-    <td class="mono">${esc(s.host)}:${s.port || 443}<div class="xs mut">${esc(s.uuid)}</div></td>
+    <td class="mono">${esc(s.host)}:${s.port || 443}<div class="xs mut">${esc(s.uuid)}</div>${hostLoadHtml(s)}</td>
     <td><span class="tag t-info">${esc((s.conn?.protocol || s.proto || '').toUpperCase())}</span></td>
     <td class="num" title="Appareils connectés au VPN via une config du panneau / capacité indicative (0 = illimitée)"><span class="b" style="color:${s.cap && s.online > s.cap ? 'var(--bad)' : 'var(--ac)'}">${s.online}</span> <span class="mut">/ ${s.cap ? s.cap : '∞'}</span></td>
     <td>${s.state === 'actif' ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-bad">Panne</span>'}</td>
-    <td><div class="row gap6"><button class="btn sm ghost" data-test-srv="${s.id}">Tester</button><button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
+    <td><div class="row gap6"><button class="btn sm ghost" data-test-srv="${s.id}">Tester</button>${s.hostLoad ? `<button class="btn sm ghost" data-rebal="${s.id}" title="Répartir à parts égales tous les codes entre les Host de ce serveur">Rééquilibrer</button>` : ''}<button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
   </tr>`).join('');
   return `<div class="page-head"><div><h1>Serveurs VPN</h1><p>Vos nœuds SSH / WebSocket / TLS utilisés pour chiffrer les profils clients.</p></div>
     <div class="row gap8"><button class="btn sm ghost" id="test-all">${ic('pulse', 'i16')}Tester tous</button><button class="btn pri" id="new-srv">${ic('plus', 'i18')}Ajouter un serveur</button></div></div>
@@ -972,6 +978,12 @@ function wire(id) {
   if (id === 'servers') {
     $('#test-all')?.addEventListener('click', () => testServers({ all: true }));
     document.querySelectorAll('[data-test-srv]').forEach(b => b.addEventListener('click', () => testServers({ id: +b.dataset.testSrv })));
+    document.querySelectorAll('[data-rebal]').forEach(b => b.addEventListener('click', async () => {
+      if (!LIVE) { toast('Disponible en mode connecté', 'bad'); return; }
+      if (!confirm('Répartir à parts égales tous les codes de ce serveur entre ses Host ?\n\nLes clients déplacés reçoivent leur nouveau Host au prochain sync (reconnexion automatique).')) return;
+      try { const r = await api.patch('/api/admin/servers', { id: +b.dataset.rebal, action: 'rebalance' }); toast(`Rééquilibré : ${r.moved} code(s) déplacé(s) sur ${r.total} · ` + Object.entries(r.distribution).map(([h, n]) => h.split('.')[0] + ' ' + n).join(' / '), 'ok'); await loadAll({ keep: true }); }
+      catch (e) { if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); }
+    }));
     $('#new-srv')?.addEventListener('click', () => { openServerModal(null); });
     document.querySelectorAll('[data-edit-srv]').forEach(b => b.addEventListener('click', () => openServerModal(store.servers.find(s => s.id == b.dataset.editSrv))));
   }
@@ -1110,7 +1122,7 @@ function openServerModal(srv) {
       ${inp('sv-wg-addr', 'Adresse locale WireGuard', c.wgAddr || '10.0.0.2/32', '', 'g-wg')}
       ${sel('sv-transport', 'Transport', c.transport || 'ws', [['raw', 'tcp'], ['ws', 'ws (WebSocket)'], ['grpc', 'grpc'], ['httpupgrade', 'httpupgrade'], ['xhttp', 'xhttp'], ['kcp', 'kcp']], 'g-stream')}
       ${sel('sv-sec', 'Security', c.security || 'tls', [['tls', 'tls'], ['reality', 'reality'], ['none', 'none']], 'g-stream')}
-      ${inp('sv-host_hdr', 'Host (e.g. google.com)', c.host_hdr, '', 'g-stream')}
+      <div class="g-stream full"><label class="sm b mut">Host(s) WebSocket · un par ligne (plusieurs = répartis automatiquement entre les codes)</label><textarea class="inp" id="sv-host_hdr" rows="3" style="margin-top:6px;height:auto;padding:10px 14px;resize:vertical" placeholder="lastrat1.ai.studio&#10;lastrat2.ai.studio&#10;lastrat3.ai.studio" autocapitalize="off" spellcheck="false">${esc((Array.isArray(c.host_hdrs) && c.host_hdrs.length ? c.host_hdrs : [c.host_hdr || '']).join('\n'))}</textarea></div>
       ${inp('sv-path', 'Path / ServiceName gRPC', c.path, '/ws', 'g-stream')}
       ${sel('sv-fp', 'Fingerprint', c.fp || 'chrome', [['', '(défaut)'], ['chrome', 'chrome'], ['firefox', 'firefox'], ['safari', 'safari'], ['ios', 'ios'], ['android', 'android'], ['edge', 'edge'], ['random', 'random'], ['randomized', 'randomized']], 'g-stream')}
       ${sel('sv-alpn', 'ALPN', c.alpn || '', [['', '(défaut)'], ['h2,http/1.1', 'h2,http/1.1'], ['h2', 'h2'], ['http/1.1', 'http/1.1'], ['h3', 'h3']], 'g-stream')}
@@ -1148,7 +1160,7 @@ function openServerModal(srv) {
       if (!f.host) { box.innerHTML = probeHtml({ ok: false, error: 'Renseignez l\u2019hôte du serveur.', steps: [] }); return; }
       if (!LIVE) { toast('Test disponible uniquement en mode connecté', 'bad'); return; }
       btn.disabled = true; box.innerHTML = '<div class="sm mut">Test en cours (TCP → TLS → WebSocket → tunnel)…</div>';
-      try { const r = await api.post('/api/admin/servers/test', { host: f.host, port: f.port, protocol: f.p, uuid: f.conn.uuid, conn: f.conn }); box.innerHTML = probeHtml(r.result); }
+      try { const r = await api.post('/api/admin/servers/test', { host: f.host, port: f.port, protocol: f.p, uuid: f.conn.uuid, conn: f.conn }); const L = r.results || [r.result]; box.innerHTML = L.length > 1 ? L.map(x => `<div style="margin-bottom:10px"><div class="b sm" style="margin-bottom:6px">Host ${esc(x.host_hdr || '')}</div>${probeHtml(x)}</div>`).join('') : probeHtml(L[0]); }
       catch (e) { if (e.message !== 'auth') box.innerHTML = probeHtml({ ok: false, error: e.message, steps: [] }); }
       finally { btn.disabled = false; }
     });

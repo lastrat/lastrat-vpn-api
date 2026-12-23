@@ -1,5 +1,6 @@
 import { db } from "../../../lib/supabase.js";
 import { json, bad, assignedItem, cmpVer } from "../../../lib/helpers.js";
+import { ensureHosts } from "../../../lib/hosts.js";
 import { visibleConfigs, blockedResponse, deviceQuota } from "../../../lib/device.js";
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export async function POST(req) {
   // 2. configs + serveurs : chaque config porte son blob + rev/state/used (lus par l'app)
   const cfgs = await visibleConfigs(hwid);
   const { data: servers } = await db.from("servers").select("*").eq("state", "actif");
+  if (servers?.length) await ensureHosts(cfgs, servers); // Host le moins chargé si le serveur en a plusieurs
   const assigned_configs = servers?.length ? cfgs.map(c => assignedItem(c, servers, hwid)) : [];
 
   // 3. réglages + mise à jour
