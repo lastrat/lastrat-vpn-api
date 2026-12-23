@@ -786,19 +786,23 @@ pages.servers = () => {
     <div class="tbl-wrap"><table><thead><tr><th>Serveur</th><th>Hôte / Port</th><th>Mode</th><th>Connectés</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 };
 
+/* Lien de téléchargement de l'app (même lien dans reseller.html) */
+const APK_URL = 'https://drive.google.com/file/d/1QCu_B3KrRA8e1s-ML9FzkIqm-o85iFhG/view?usp=sharing';
+const APK_VER = 'v1.5.0';
 pages.download = () => {
-  const plat = (ic_, name, ver) => `<div class="card"><div class="row sb" style="margin-bottom:12px"><div class="row gap8"><span class="ava-sq" style="background:var(--ac-soft);color:var(--ac)">${ic(ic_, 'i18')}</span><b>${name}</b></div><span class="tag t-ac">${ver}</span></div>
-    <div class="grid g3" style="gap:8px;margin-bottom:12px">
-      <div class="kpi-mini"><span class="xs mut">Minimale</span><span class="b">${ver}</span></div>
-      <div class="kpi-mini"><span class="xs mut">Mise à jour</span><span class="b">Obligatoire</span></div>
-      <div class="kpi-mini"><span class="xs mut">Publiée</span><span class="b sm">21/12/2026</span></div>
-    </div>
-    <p class="sm mut" style="margin-bottom:12px">Reconnexion auto persistante, bascule serveur stable, importation hors ligne améliorée.</p>
-    <button class="btn pri block" data-dl="${name}">${ic('download-simple', 'i18')}Télécharger ${ver}</button></div>`;
-  return `<div class="page-head"><div><h1>Page APK · Téléchargements</h1><p>Centre officiel de téléchargement & mises à jour. La mise à jour écrase l'ancienne version sans perdre les configurations.</p></div>
-    <button class="btn" id="edit-updates">${ic('pencil-simple', 'i18')}Gérer les versions</button></div>
-    <div class="grid g3">${plat('device-mobile', 'Android (.apk)', 'v1.0.0')}${plat('cpu', 'Windows (.exe)', 'v1.0.0')}${plat('hard-drives', 'Linux (AppImage)', 'v1.0.0')}</div>`;
+  const soon = (ic_, name) => `<div class="card" style="opacity:.6"><div class="row sb" style="margin-bottom:12px"><div class="row gap8"><span class="ava-sq">${ic(ic_, 'i18')}</span><b>${name}</b></div><span class="tag">Bientôt</span></div>
+    <p class="sm mut" style="margin-bottom:12px">En cours de développement. Pas encore disponible.</p>
+    <button class="btn block" disabled>${ic('clock', 'i18')}Pas encore disponible</button></div>`;
+  return `<div class="page-head"><div><h1>Page APK · Téléchargements</h1><p>Lien officiel de téléchargement de l'application. La mise à jour écrase l'ancienne version sans perdre les configurations.</p></div></div>
+    <div class="grid g3">
+      <div class="card"><div class="row sb" style="margin-bottom:12px"><div class="row gap8"><span class="ava-sq" style="background:var(--ac-soft);color:var(--ac)">${ic('device-mobile', 'i18')}</span><b>Android (.apk)</b></div><span class="tag t-ac">${APK_VER}</span></div>
+        <p class="sm mut" style="margin-bottom:12px">Seule application disponible pour le moment. Ouvrez le lien sur le téléphone, téléchargez l'APK puis installez-le (autorisez « sources inconnues » si demandé).</p>
+        <a class="btn pri block" style="text-decoration:none" href="${APK_URL}" target="_blank" rel="noopener">${ic('download-simple', 'i18')}Télécharger ${APK_VER}</a>
+        <button class="btn block" style="margin-top:8px" id="apk-copy">${ic('copy', 'i18')}Copier le lien</button></div>
+      ${soon('cpu', 'Windows (.exe)')}${soon('hard-drives', 'Linux (AppImage)')}
+    </div>`;
 };
+document.addEventListener('click', e => { if (e.target.closest('#apk-copy')) copy(APK_URL, 'Lien copié'); });
 
 /* ---------- actualisation automatique & notifications ---------- */
 const REFRESH_S = 15;

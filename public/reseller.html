@@ -99,6 +99,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
       <button data-tab="new">Créer un code</button>
       <button data-tab="clients">Mes clients <span class="cnt" id="cnt-clients"></span></button>
       <button data-tab="vouchers">Bons de recharge <span class="cnt" id="cnt-vouchers"></span></button>
+      <button data-tab="apk">📲 Page APK</button>
     </nav>
 
     <!-- ===== Tableau de bord ===== -->
@@ -173,6 +174,18 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
       </div>
       <div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Volume</th><th>HWID</th><th>État</th><th>Créé</th><th></th></tr></thead><tbody id="vouchers-body"></tbody></table></div>
     </section>
+
+    <!-- ===== Page APK ===== -->
+    <section id="tab-apk" class="hide">
+      <div class="card" style="margin-bottom:14px">
+        <div class="row sb" style="margin-bottom:8px"><h2 class="h2">📱 Android (.apk)</h2><span class="cnt">v1.5.0</span></div>
+        <p class="sm mut" style="margin-bottom:14px">Seule application disponible pour le moment. Envoyez ce lien à vos clients : ils ouvrent le lien sur le téléphone, téléchargent l'APK puis l'installent (autoriser « sources inconnues » si demandé). La mise à jour écrase l'ancienne version sans perdre les configurations.</p>
+        <a class="btn pri block" style="text-decoration:none;text-align:center" href="https://drive.google.com/file/d/1QCu_B3KrRA8e1s-ML9FzkIqm-o85iFhG/view?usp=sharing" target="_blank" rel="noopener">⬇️ Télécharger l'APK v1.5.0</a>
+        <button class="btn block" style="margin-top:8px" id="apk-copy">📋 Copier le lien pour un client</button>
+      </div>
+      <div class="card" style="margin-bottom:14px;opacity:.6"><div class="row sb"><h2 class="h2">💻 Windows (.exe)</h2><span class="cnt">Bientôt</span></div><p class="sm mut" style="margin-top:6px">En cours de développement. Pas encore disponible.</p></div>
+      <div class="card" style="opacity:.6"><div class="row sb"><h2 class="h2">🐧 Linux (AppImage)</h2><span class="cnt">Bientôt</span></div><p class="sm mut" style="margin-top:6px">En cours de développement. Pas encore disponible.</p></div>
+    </section>
   </div>
 </div>
 <div class="overlay" id="modal-ov"><div class="modal" id="modal"></div></div>
@@ -215,8 +228,10 @@ $("login-form").addEventListener("submit",async e=>{
 });
 
 /* ---------- onglets ---------- */
-function showTab(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["dash","new","clients","vouchers"].forEach(x=>$("tab-"+x).classList.toggle("hide",x!==t));if(t==="new")updCost();if(t==="vouchers")updVCost()}
+function showTab(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["dash","new","clients","vouchers","apk"].forEach(x=>$("tab-"+x).classList.toggle("hide",x!==t));if(t==="new")updCost();if(t==="vouchers")updVCost()}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)showTab(b.dataset.tab)});
+const APK_URL="https://drive.google.com/file/d/1QCu_B3KrRA8e1s-ML9FzkIqm-o85iFhG/view?usp=sharing";
+$("apk-copy").addEventListener("click",()=>copy(APK_URL));
 document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)showTab(g.dataset.goto)});
 
 /* ---------- modale ---------- */
