@@ -281,9 +281,10 @@ async function loadMe(){
   $("s-credit").textContent=r3(R.credit_gb)+" Go";
   $("s-credit-sub").textContent=R.max_codes?`Codes : ${R.codes_sold} / ${R.max_codes}`:`${R.codes_sold} code(s) créé(s) · sans limite`;
   $("s-online").textContent=S.live_tracking===false?"—":S.online;
-  $("s-online-sub").textContent=S.live_tracking===false?"suivi indisponible (voir l'admin)":"VPN allumé en ce moment";
+  const N=S.npv&&!S.npv.error?S.npv:null;
+  $("s-online-sub").textContent=S.live_tracking===false?"suivi indisponible (voir l'admin)":N&&N.clients?`${S.online-N.online} Android · ${N.online} iPhone`:"VPN allumé en ce moment";
   $("s-active").textContent=S.by_state.actif+" / "+S.codes;
-  $("s-codes-sub").textContent=`${S.by_state.pause} en pause · ${S.by_state.expire} expiré(s)`;
+  $("s-codes-sub").textContent=`${S.by_state.pause} en pause · ${S.by_state.expire} expiré(s)`+(S.npv&&S.npv.clients?` · dont ${S.npv.clients} iPhone`:"");
   $("s-sold").textContent=fmtGo(S.sold_gb);
   $("s-used").textContent=fmtB(S.used_bytes);
   $("s-used-sub").textContent=S.sold_gb>0?Math.round(S.used_bytes/(S.sold_gb*GO)*100)+" % du quota vendu":"\u00a0";

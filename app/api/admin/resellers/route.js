@@ -2,6 +2,7 @@ import { db } from "../../../../lib/supabase.js";
 import { json, bad } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 import { hashPassword } from "../../../../lib/reseller-auth.js";
+import { npvStats } from "../../../../lib/npv.js";
 export const dynamic = "force-dynamic";
 
 export async function GET(req) {
@@ -11,9 +12,12 @@ export async function GET(req) {
   const { data: cfgs } = await db.from("configs").select("reseller_id,used_bytes");
   const used = {};
   for (const c of cfgs || []) if (c.reseller_id) used[c.reseller_id] = (used[c.reseller_id] || 0) + Number(c.used_bytes || 0);
+  const npv = await npvStats(); // + clients iPhone (3x-ui)
+  const npvBy = (npv && npv.by_reseller) || {};
+  for (const [id, v] of Object.entries(npvBy)) if (Number(id)) used[id] = (used[id] || 0) + v.used_bytes;
   const items = (data || []).map((r) => ({
     id: r.id, name: r.name, username: r.username, credit: Number(r.credit_gb || 0),
-    max: r.max_codes, sold: r.codes_sold, active: r.active, note: r.note || "", used: used[r.id] || 0,
+    max: r.max_codes, sold: r.codes_sold, active: r.active, note: r.note || "", used: used[r.id] || 0, npv: (npvBy[r.id] && npvBy[r.id].clients) || 0,
   }));
   return json({ ok: true, items });
 }

@@ -23,7 +23,7 @@ Business VPN « Lastrat VPN » (signé *Lastrategie*), dérivé de l'APK Devs-Vp
 - `lib/hosts.js` (`ensureHosts`, `rebalanceServer`), `lib/device.js` (`onlineCounts`, fenêtre en ligne 5 min), `lib/reseller-ctx.js`, `lib/admin-auth.js` (compte admin unique via env).
 - Revendeur : `app/api/reseller/*` (generate, data-codes, me, clients, client-action) — tout isolé par `reseller_id`, débite le crédit en Go.
 - `app/api/debug/config` : diagnostic admin-only, à supprimer avant la mise en prod finale.
-- Migrations SQL dans `migrations/` (001 → 010), **exécutées à la main par l'utilisateur dans Supabase**.
+- Migrations SQL dans `migrations/` (001 → 012), **exécutées à la main par l'utilisateur dans Supabase**.
 
 ## Façon de travailler
 - L'utilisateur écrit en français/anglais : répondre en français.
@@ -33,6 +33,7 @@ Business VPN « Lastrat VPN » (signé *Lastrategie*), dérivé de l'APK Devs-Vp
 ## Clients iPhone / NPV Tunnel (3x-ui)
 - 1 client NPV = 1 client 3x-ui (UUID personnel, `email` unique `ls-<nom>-<hex>`). 3x-ui fait foi pour quota (`totalGB` en **octets**), expiration (`expiryTime` en ms, 0 = illimité), conso et activation ; la table `npv_clients` (migration 011) garde le propriétaire (`reseller_id`), le nom, le serveur et le Host du lien.
 - `lib/xui.js` : client API 3x-ui (`/panel/api/clients/*`, Bearer). Corps envoyés à plat **et** sous `client` (forme exacte de ce fork non documentée) ; l'UUID est relu après création. `lib/npv.js` : lien fronté (reprend la connexion d'un serveur du panel, sans `fp`), répartition des Host, états, actions.
+- Stats : `npvStats()` (lib/npv.js, cache 10 s) ajoute les clients iPhone aux tableaux de bord admin/revendeur, aux serveurs et aux revendeurs ; la conso est relevée (`npv_clients.used_bytes`, migration 012) et l'écart part dans `traffic_5m`.
 - Routes : `/api/reseller/npv` (GET/POST/PATCH, débite le crédit revendeur, isolé par `reseller_id`) et `/api/admin/npv` (tout + import des clients créés dans 3x-ui + `?test=1`).
 - Env Vercel : `XUI_URL` (URL du panneau avec le chemin secret), `XUI_TOKEN`, `XUI_INBOUND_IDS`, optionnel `NPV_SERVER_ID`.
 

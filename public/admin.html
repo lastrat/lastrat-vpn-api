@@ -351,12 +351,12 @@ async function act(promise, okMsg) {
   catch (e) { if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); return false; }
 }
 const srvName = (id) => { const s = store.servers.find(x => x.id == id); return s ? s.name : ''; };
-function mapServer(s) { return { id: s.id, name: s.name, host: s.host, port: s.port, uuid: s.uuid, proto: (s.protocol || '').toUpperCase(), carrier: s.carrier, country: s.country || '', online: s.online || 0, hostLoad: s.host_load || null, cap: s.capacity, state: s.state, is_global: s.is_global, failover: (s.conn && s.conn.allow_failover) !== false, conn: s.conn || {} }; }
+function mapServer(s) { return { id: s.id, name: s.name, host: s.host, port: s.port, uuid: s.uuid, proto: (s.protocol || '').toUpperCase(), carrier: s.carrier, country: s.country || '', online: s.online || 0, onlineNpv: s.online_npv || 0, hostLoad: s.host_load || null, cap: s.capacity, state: s.state, is_global: s.is_global, failover: (s.conn && s.conn.allow_failover) !== false, conn: s.conn || {} }; }
 function mapGroup(g) { return { id: g.id, name: g.name, note: g.note || '', hwids: g.hwids || [], configs: g.configs || 0, created: g.created }; }
 function mapPlan(p) { return { id: p.id, name: p.name, price: p.price, gb: p.gb, d: p.duration_days, h: p.duration_hours, m: p.duration_minutes, down: p.down_mbps, up: p.up_mbps, dev: p.max_devices, proto: p.protocols, antip2p: p.anti_p2p, desc: p.description || '', color: p.badge_color || '#3ddc97', active: p.active }; }
 function mapConfig(c) { return { id: c.id, code: c.code, name: c.name, hwid: c.hwid || '', plan: c.plan_name || 'Manuel', gb: c.gb, used: c.used, exp: c.expires_at ? new Date(c.expires_at).getTime() : 0, state: c.state, online: c.online || 0, srv: [srvName(c.server_id), srvName(c.server_backup)].filter(Boolean).join(' + ') || 'Auto', srvMain: srvName(c.server_id), srvBackup: srvName(c.server_backup), mode: c.mode, maxdev: c.max_devices, down_mbps: c.down, up_mbps: c.up, is_global: c.global, group: c.group_id, rev: c.rev, reseller_id: c.reseller_id }; }
 function mapDevice(d) { return { hwid: d.hwid, model: d.model || '', online: !!d.online, banned: !!d.banned, suspended: !!d.suspended, promo: d.promo || '', note: d.note || '', used: d.used || 0, cfg: (d.configs && d.configs[0]) ? { name: d.configs[0].name, gb: d.configs[0].gb, used: d.configs[0].used } : null, lastSeen: d.last_seen ? new Date(d.last_seen).getTime() : Date.now() }; }
-function mapReseller(r) { return { id: r.id, name: r.name, username: r.username, credit: r.credit, max: r.max, sold: r.sold, used: r.used, active: r.active, note: r.note || '' }; }
+function mapReseller(r) { return { id: r.id, name: r.name, username: r.username, credit: r.credit, max: r.max, sold: r.sold, used: r.used, npv: r.npv || 0, active: r.active, note: r.note || '' }; }
 function mapOrder(o) { return { id: o.id, device: o.device_label || '', hwid: o.hwid || '', plan: o.plan_name || '', amount: o.amount, method: o.payment_method, sender: o.sender_phone || '', status: o.status, code: (o.config && o.config.code) || '', created: o.created_at ? new Date(o.created_at).getTime() : Date.now() }; }
 function mapDataCode(c) { return { code: c.code, hwid: c.hwid || '', mo: c.mo, valid: c.valid_days, note: c.note || '—', used: c.used }; }
 
@@ -464,9 +464,12 @@ function axis(pts, fmt, every = 1) { return `<div class="row sb xs mut" style="m
 
 pages.dashboard = () => {
   const cfg = store.configs, online = onlineCount();
-  const totalUsed = cfg.reduce((a, c) => a + c.used, 0);
-  const totalQuota = cfg.reduce((a, c) => a + c.gb * GO, 0);
-  const valid = cfg.filter(c => c.state === 'actif').length;
+  const st = liveStats || {};
+  const N = LIVE && st.npv && !st.npv.error ? st.npv : null; // clients iPhone (3x-ui)
+  const nAct = N ? N.by_state.actif : 0, nAll = N ? N.clients : 0;
+  const totalUsed = cfg.reduce((a, c) => a + c.used, 0) + (N ? N.used_bytes : 0);
+  const totalQuota = cfg.reduce((a, c) => a + c.gb * GO, 0) + (N ? N.gb * GO : 0);
+  const valid = cfg.filter(c => c.state === 'actif').length + nAct;
   const srvOk = store.servers.filter(s => s.state === 'actif').length;
   const dist = { actif: 0, pause: 0, expire: 0, revoque: 0 }; cfg.forEach(c => dist[c.state] = (dist[c.state] || 0) + 1);
   const T = LIVE ? liveTraffic : DEMO_TRAFFIC;
@@ -479,7 +482,6 @@ pages.dashboard = () => {
   const alerts = LIVE ? liveAlerts : [{ level: 'warn', text: 'Mode démo', href: '#/dashboard' }];
   const alCol = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'var(--info)';
   const apiOk = !LIVE || (!statsError && lastStatsAt);
-  const st = liveStats || {};
   return `
   <div class="page-head"><div><h1>Tableau de bord</h1><p>Supervision VPN · actualisation automatique toutes les ${REFRESH_S} s</p></div>
     <div class="row gap8"><a class="btn sm" href="#/resellers">${ic('handshake', 'i18')}Revendeurs</a><a class="btn sm pri" href="#/configs">${ic('plus', 'i18')}Nouveau code</a></div></div>
@@ -492,9 +494,9 @@ pages.dashboard = () => {
   </div></div>
   <div class="grid g4" style="margin-bottom:14px">
     ${stat('gauge', 'tint-ac', 'Trafic global', fmtB(totalUsed), 'sur ' + fmtB(totalQuota), 'var(--ac)', T && vals(T.h24))}
-    ${stat('broadcast', 'tint-info', 'Connectés VPN', online, 'sur ' + valid + ' codes actifs', 'var(--info)')}
+    ${stat('broadcast', 'tint-info', 'Connectés VPN', online, N ? `${st.online_app ?? 0} Android · ${N.online} iPhone` : 'sur ' + valid + ' codes actifs', 'var(--info)')}
     ${stat('hard-drives', 'tint-warn', 'Serveurs', srvOk + '/' + store.servers.length, 'actifs', 'var(--warn)')}
-    ${stat('key', 'tint-violet', 'Codes valides', valid + '/' + cfg.length, (st.devices ?? store.devices.length) + ' appareils', 'var(--violet)')}
+    ${stat('key', 'tint-violet', 'Codes valides', valid + '/' + (cfg.length + nAll), (st.devices ?? store.devices.length) + ' appareils' + (N ? ' · ' + nAll + ' iPhone' : ''), 'var(--violet)')}
   </div>
   <div class="card" style="margin-bottom:14px;${alerts.length ? 'border-color:var(--warn-soft)' : ''}"><div class="row gap8" style="margin-bottom:${alerts.length ? 10 : 0}px"><div class="ic ${alerts.length ? 'tint-warn' : 'tint-ac'}" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center">${ic(alerts.length ? 'warning' : 'check', 'i18')}</div><div class="grow"><b class="sm">Alertes & supervision</b><div class="xs mut">${alerts.length ? alerts.length + ' alerte(s) active(s)' : 'Aucune alerte'}</div></div></div>
     ${alerts.map(a => `<a class="listrow" href="${esc(a.href || '#/dashboard')}" style="padding:8px 0"><span style="width:8px;height:8px;border-radius:50%;background:${alCol(a.level)};flex:none"></span><span class="sm grow">${esc(a.text)}</span>${ic('caret-right', 'i16')}</a>`).join('')}</div>
@@ -503,14 +505,19 @@ pages.dashboard = () => {
     <div class="card"><div class="card-h"><h2>Trafic 24 h</h2><span class="sm mut num">${T ? fmtB(sum(T.h24)) : '—'}</span></div>${chart('d24', T && T.h24, 'var(--ac)', hh, 4)}</div>
     <div class="card"><div class="card-h"><h2>Trafic 7 jours</h2><span class="sm mut num">${T ? fmtB(sum(T.d7)) : '—'}</span></div>${chart('d7', T && T.d7, 'var(--info)', dd, 1)}</div>
   </div>
-  <p class="xs mut" style="margin:-6px 0 14px">Les apps envoient leur consommation toutes les 2 minutes quand elles sont ouvertes : les courbes avancent par paliers.</p>
+  <p class="xs mut" style="margin:-6px 0 14px">Les apps envoient leur consommation toutes les 2 minutes quand elles sont ouvertes : les courbes avancent par paliers.${N ? ' La conso iPhone (3x-ui) est relevée à chaque actualisation du panneau.' : ''}</p>
   <div class="grid g2">
     <div class="card"><div class="card-h"><h2>Répartition des codes</h2></div><div class="grid g2" style="gap:10px">
       <div class="kpi-mini"><span class="xs mut">Actifs</span><span class="v num" style="color:var(--ac)">${dist.actif}</span></div>
       <div class="kpi-mini"><span class="xs mut">En pause</span><span class="v num" style="color:var(--warn)">${dist.pause}</span></div>
       <div class="kpi-mini"><span class="xs mut">Expirés</span><span class="v num" style="color:var(--bad)">${dist.expire}</span></div>
       <div class="kpi-mini"><span class="xs mut">Révoqués</span><span class="v num">${dist.revoque}</span></div>
-    </div></div>
+    </div>${N ? `<div class="xs mut" style="margin:12px 0 8px">Clients iPhone (3x-ui)</div><div class="grid g2" style="gap:10px">
+      <div class="kpi-mini"><span class="xs mut">Actifs</span><span class="v num" style="color:var(--ac)">${N.by_state.actif}</span></div>
+      <div class="kpi-mini"><span class="xs mut">En pause</span><span class="v num" style="color:var(--warn)">${N.by_state.pause + N.by_state.desactive}</span></div>
+      <div class="kpi-mini"><span class="xs mut">Expirés</span><span class="v num" style="color:var(--bad)">${N.by_state.expire}</span></div>
+      <div class="kpi-mini"><span class="xs mut">Quota épuisé</span><span class="v num" style="color:var(--bad)">${N.by_state.epuise}</span></div>
+    </div>` : ''}</div>
     <div class="card"><div class="card-h"><h2>Journal d'audit</h2><a class="btn sm ghost" href="#/configs">Tout</a></div>${store.audit.length ? store.audit.map(auditRow).join('') : '<div class="empty">Aucune action récente.</div>'}</div>
   </div>`;
 };
@@ -752,7 +759,7 @@ pages.groups = () => {
 };
 
 pages.resellers = () => {
-  const rows = store.resellers.map(r => `<tr><td><div class="row gap8"><span class="ava-sq" style="background:rgba(155,140,255,.14);color:var(--violet)">${ic('storefront', 'i18')}</span><div><b>${esc(r.name)}</b>${r.username ? `<div class="xs mut mono">@${esc(r.username)}</div>` : ''}${r.note ? `<div class="xs mut">${esc(r.note)}</div>` : ''}</div></div></td><td class="num b">${r.credit} Go</td><td class="num">${r.sold}</td><td class="num sm">${fmtB(r.used)}</td><td>${r.active ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-mut">Suspendu</span>'}</td><td><div class="row gap6"><button class="btn sm ghost" data-rech="${r.id}">${ic('plus', 'i16')}Recharger</button><button class="btn sm ghost ic" data-menu data-rmenu="${r.id}" aria-label="Actions">${ic('dots-three-vertical', 'i16')}</button></div></td></tr>`).join('');
+  const rows = store.resellers.map(r => `<tr><td><div class="row gap8"><span class="ava-sq" style="background:rgba(155,140,255,.14);color:var(--violet)">${ic('storefront', 'i18')}</span><div><b>${esc(r.name)}</b>${r.username ? `<div class="xs mut mono">@${esc(r.username)}</div>` : ''}${r.note ? `<div class="xs mut">${esc(r.note)}</div>` : ''}</div></div></td><td class="num b">${r.credit} Go</td><td class="num">${r.sold}${r.npv ? `<div class="xs mut">dont ${r.npv} iPhone</div>` : ''}</td><td class="num sm">${fmtB(r.used)}</td><td>${r.active ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-mut">Suspendu</span>'}</td><td><div class="row gap6"><button class="btn sm ghost" data-rech="${r.id}">${ic('plus', 'i16')}Recharger</button><button class="btn sm ghost ic" data-menu data-rmenu="${r.id}" aria-label="Actions">${ic('dots-three-vertical', 'i16')}</button></div></td></tr>`).join('');
   return `<div class="page-head"><div><h1>Revendeurs</h1><p>Créez des comptes revendeurs avec crédit Go, limite de codes et portail dédié isolé.</p></div>
     <div class="row gap8"><button class="btn sm ghost" id="copy-portal">${ic('signpost', 'i16')}Lien portail</button><button class="btn pri" id="new-reseller">${ic('plus', 'i18')}Nouveau revendeur</button></div></div>
     <div class="tbl-wrap"><table><thead><tr><th>Revendeur</th><th>Crédit Go</th><th>Codes vendus</th><th>Conso clients</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="6"><div class="empty">${ic('handshake', 'i40')}Aucun revendeur.</div></td></tr>`}</tbody></table></div>`;
@@ -777,7 +784,7 @@ pages.servers = () => {
     <td><div class="row gap8"><span class="ava-sq" style="background:var(--ac-soft);color:var(--ac)">${ic('hard-drives', 'i18')}</span><div><b>${esc(s.name)}</b><div class="xs mut">${CARRIERS[s.carrier] || s.carrier}${s.country ? ' · ' + esc(s.country) : ''}</div></div></div></td>
     <td class="mono">${esc(s.host)}:${s.port || 443}<div class="xs mut">${esc(s.uuid)}</div>${hostLoadHtml(s)}</td>
     <td><span class="tag t-info">${esc((s.conn?.protocol || s.proto || '').toUpperCase())}</span></td>
-    <td class="num" title="Appareils connectés au VPN via une config du panneau / capacité indicative (0 = illimitée)"><span class="b" style="color:${s.cap && s.online > s.cap ? 'var(--bad)' : 'var(--ac)'}">${s.online}</span> <span class="mut">/ ${s.cap ? s.cap : '∞'}</span></td>
+    <td class="num" title="Connectés au VPN (apps Android via une config du panneau + clients iPhone 3x-ui) / capacité indicative (0 = illimitée)"><span class="b" style="color:${s.cap && s.online > s.cap ? 'var(--bad)' : 'var(--ac)'}">${s.online}</span> <span class="mut">/ ${s.cap ? s.cap : '∞'}</span>${s.onlineNpv ? `<div class="xs mut">dont ${s.onlineNpv} iPhone</div>` : ''}</td>
     <td>${s.state === 'actif' ? '<span class="tag t-ac">Actif</span>' : '<span class="tag t-bad">Panne</span>'}</td>
     <td><div class="row gap6"><button class="btn sm ghost" data-test-srv="${s.id}">Tester</button>${s.hostLoad ? `<button class="btn sm ghost" data-rebal="${s.id}" title="Répartir à parts égales tous les codes entre les Host de ce serveur">Rééquilibrer</button>` : ''}<button class="btn sm ghost ic" data-edit-srv="${s.id}" aria-label="Éditer">${ic('pencil-simple', 'i16')}</button></div></td>
   </tr>`).join('');
@@ -906,7 +913,7 @@ const REFRESH_S = 15;
 const statsUrl = () => '/api/admin/stats?tz=' + (-new Date().getTimezoneOffset() * 60);
 let lastPending = null, refreshBusy = false, refreshTick = 0;
 function applyStats(stat) {
-  liveStats = stat.stats || { online: 0 };
+  liveStats = { ...(stat.stats || { online: 0 }), npv: stat.npv || null }; // npv = clients iPhone (3x-ui)
   liveTraffic = stat.traffic || null; liveAlerts = stat.alerts || [];
   store.audit = (stat.recent || []).map(a => ({ t: a.action, ts: new Date(a.created_at).getTime() }));
   lastStatsAt = Date.now(); statsError = '';
