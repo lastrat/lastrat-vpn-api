@@ -837,7 +837,7 @@ pages.npv = () => {
   const D = NPVD;
   const test = npvTest ? `<div class="card" style="margin-bottom:14px;padding:12px 16px;border-color:${npvTest.ok ? 'var(--ac-soft)' : 'var(--bad-soft)'}"><div class="sm">${npvTest.ok
     ? `${ic('check', 'i16')} <b>Liaison 3x-ui OK</b> · ${npvTest.ms} ms · ${npvTest.clients} client(s) dans 3x-ui${npvTest.inbounds ? `<div class="xs mut" style="margin-top:6px">Inbounds : ${npvTest.inbounds.map(i => `<span class="mono">#${i.id}</span> ${esc(i.remark)} (${esc(i.protocol)}:${i.port}${i.enable ? '' : ', désactivé'})`).join(' · ')} — les clients sont attachés à : <b class="mono">${(D.inbound_ids || []).join(', ') || '—'}</b></div>` : ''}`
-    : `${ic('warning', 'i16')} <b>Échec :</b> ${esc(npvTest.error)}`}</div></div>` : '';
+    : `${ic('warning', 'i16')} <b>Échec :</b> ${esc(npvTest.error)}`}</div>${npvTest.ok && npvTest.sample ? `<details style="margin-top:8px"><summary class="xs mut" style="cursor:pointer">Diagnostic conso · ${esc(npvTest.sample.email)} · lu : ${npvTest.sample.lu ? fmtB(npvTest.sample.lu.up + npvTest.sample.lu.down) + (npvTest.sample.lu.conso_trouvee ? '' : ' (conso introuvable dans la réponse)') : '—'}</summary><pre id="npv-raw" class="mono xs" style="white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto;background:var(--sf2);padding:10px;border-radius:8px;margin-top:6px">${esc(JSON.stringify(npvTest.sample, null, 1))}</pre><button class="btn sm" id="npv-raw-copy" style="margin-top:6px">${ic('copy', 'i16')}Copier le diagnostic</button></details>` : ''}</div>` : '';
   if (D.ok === false) return head + test + `<div class="card"><p class="sm" style="color:var(--bad)">${esc(D.error)}</p></div>`;
   if (!D.configured) return head + test + `<div class="card"><h3 style="margin-bottom:8px">Relier le panneau 3x-ui</h3><p class="sm mut" style="margin-bottom:10px">Ajoutez ces variables dans Vercel → Settings → Environment Variables, puis redéployez :</p>
     <div class="sm mono" style="line-height:2">XUI_URL = https://IP-DU-VPS:2087/CHEMIN-SECRET<br>XUI_TOKEN = jeton (3x-ui → Settings → Security → API Token)<br>XUI_INBOUND_IDS = id de l'inbound VLESS (ex. 1)<br><span class="mut">NPV_SERVER_ID = (optionnel) id du serveur dont le lien fronté est repris</span></div>
@@ -861,6 +861,7 @@ function npvSrvOpts() { return `<option value="">⚡ Automatique</option>` + ((N
 const npvField = (lab, inner) => `<div><label class="sm b mut">${lab}</label><div style="margin-top:6px">${inner}</div></div>`;
 function wireNpv() {
   loadNpvAdmin();
+  $('#npv-raw-copy')?.addEventListener('click', () => copy($('#npv-raw').textContent, 'Diagnostic copié'));
   $('#npv-test')?.addEventListener('click', async () => { const b = $('#npv-test'); b.disabled = true; try { const d = await api.get('/api/admin/npv?test=1'); npvTest = d.test; } catch (e) { npvTest = { ok: false, error: e.message }; } render({ keep: true }); });
   $('#npv-new')?.addEventListener('click', () => {
     if (!NPVD || !NPVD.configured) { toast('Reliez d\'abord 3x-ui (variables Vercel)', 'bad'); return; }

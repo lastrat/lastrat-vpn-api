@@ -18,7 +18,12 @@ export async function GET(req) {
     try {
       const list = await xui.list();
       const inb = await xui.inbounds();
-      return json({ ok: true, ...status(), test: { ok: true, ms: Date.now() - t0, clients: list.length, inbounds: inb } });
+      // Diagnostic : réponse brute de 3x-ui (identifiants masqués) pour le client le plus récent
+      const { data: last } = await db.from("npv_clients").select("email").order("created_at", { ascending: false }).limit(1);
+      const email = (last && last[0] && last[0].email) || (list[0] && list[0].email);
+      const lx = list.find(x => x.email === email);
+      const sample = email ? { email, lu: lx ? { up: lx.up, down: lx.down, total: lx.total, enable: lx.enable, conso_trouvee: lx.hasTraffic } : null, raw: await xui.raw(email) } : null;
+      return json({ ok: true, ...status(), test: { ok: true, ms: Date.now() - t0, clients: list.length, inbounds: inb, sample } });
     } catch (e) { return json({ ok: true, ...status(), test: { ok: false, error: e.message } }); }
   }
   const { data: res } = await db.from("resellers").select("id,name");
