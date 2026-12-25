@@ -34,6 +34,7 @@ Business VPN « Lastrat VPN » (signé *Lastrategie*), dérivé de l'APK Devs-Vp
 - 1 client NPV = 1 client 3x-ui (UUID personnel, `email` unique `ls-<nom>-<hex>`). 3x-ui fait foi pour quota (`totalGB` en **octets**), expiration (`expiryTime` en ms, 0 = illimité), conso et activation ; la table `npv_clients` (migration 011) garde le propriétaire (`reseller_id`), le nom, le serveur et le Host du lien.
 - `lib/xui.js` : client API 3x-ui (`/panel/api/clients/*`, Bearer). Corps envoyés à plat **et** sous `client` (forme exacte de ce fork non documentée) ; l'UUID est relu après création. `lib/npv.js` : lien fronté (reprend la connexion d'un serveur du panel, sans `fp`), répartition des Host, états, actions.
 - Stats : `npvStats()` (lib/npv.js, cache 10 s) ajoute les clients iPhone aux tableaux de bord admin/revendeur, aux serveurs et aux revendeurs ; la conso est relevée (`npv_clients.used_bytes`, migration 012) et l'écart part dans `traffic_5m`.
+- Lien de suivi client : `/conso?c=<id>-<hmac>` (`public/conso.html` + `/api/npv/status`, public, sans email ni UUID). Jeton signé avec `NPV_LINK_SECRET` sinon `RESELLER_JWT_SECRET` : changer ce secret invalide tous les liens déjà envoyés. Contact WhatsApp + groupe en dur dans la page.
 - Routes : `/api/reseller/npv` (GET/POST/PATCH, débite le crédit revendeur, isolé par `reseller_id`) et `/api/admin/npv` (tout + import des clients créés dans 3x-ui + `?test=1`).
 - Env Vercel : `XUI_URL` (URL du panneau avec le chemin secret), `XUI_TOKEN`, `XUI_INBOUND_IDS`, optionnel `NPV_SERVER_ID`.
 

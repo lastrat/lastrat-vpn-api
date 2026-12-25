@@ -417,7 +417,7 @@ function renderNpv(){
     <td><div class="row" style="gap:8px"><span class="dot ${c.online?"on":""}" title="${c.online?"Connecté":"Hors ligne"}"></span><div><div class="b">${esc(c.name||"Client")}</div><div class="xs mut mono">${esc(c.email)}${c.limit_ip?" · "+c.limit_ip+" appareil(s)":""}</div></div></div></td>
     <td style="min-width:140px"><div class="sm num">${fmtB(c.used_bytes)} / ${c.gb?fmtGo(c.gb):"∞"}</div><div class="pbar"><i style="width:${pct?Math.max(2,pct):0}%;background:${pct>=95?"var(--bad)":pct>=80?"var(--warn)":"var(--ac)"}"></i></div></td>
     <td>${nTag(c.state)}<div class="xs mut">${fmtExp(c.expires_at)}</div></td>
-    <td>${c.link?`<button class="btn sm" data-ncopy="${c.id}">Copier le lien</button>`:'<span class="xs mut">—</span>'}</td>
+    <td><div class="row" style="gap:6px;flex-wrap:wrap">${c.link?`<button class="btn sm" data-ncopy="${c.id}" title="Config à importer dans NPV Tunnel">Copier la config</button>`:'<span class="xs mut">—</span>'}${c.status_path?`<button class="btn sm" data-nstat="${c.id}" title="Page où le client voit sa conso et ce qu'il lui reste">Lien de suivi</button>`:''}</div></td>
     <td><div class="row" style="gap:6px;flex-wrap:wrap">
       <button class="btn sm" data-nact="addgo" data-id="${c.id}" title="Ajouter des Go (débite votre crédit)">+Go</button>
       <button class="btn sm" data-nact="extend" data-id="${c.id}">Prolonger</button>
@@ -430,6 +430,7 @@ async function npvAction(id,action,extra={}){
     if(!d.ok){toast(d.error||"Échec","bad");return}
     toast(action==="delete"?"Client supprimé":"Mis à jour","ok");closeModal();loadAll()}catch(_){toast("Serveur injoignable","bad")}}
 $("npv-body").addEventListener("click",e=>{
+  const sp=e.target.closest("[data-nstat]");if(sp){const c=NPV.find(x=>x.id===+sp.dataset.nstat);if(c){navigator.clipboard&&navigator.clipboard.writeText(location.origin+c.status_path);toast("Lien de suivi copié : le client y voit sa conso","ok")}return}
   const cp=e.target.closest("[data-ncopy]");if(cp){const c=NPV.find(x=>x.id===+cp.dataset.ncopy);if(c){navigator.clipboard&&navigator.clipboard.writeText(c.link);toast("Lien copié : collez-le au client","ok")}return}
   const b=e.target.closest("[data-nact]");if(!b)return;
   const id=+b.dataset.id,act=b.dataset.nact,c=NPV.find(x=>x.id===id)||{};
@@ -446,8 +447,9 @@ $("n-submit").addEventListener("click",async()=>{
   if($("n-plan").value)body.plan_id=+$("n-plan").value;
   try{const d=await api("/api/reseller/npv",{method:"POST",body:JSON.stringify(body)});
     if(!d.ok){toast(d.error||"Échec","bad");return}
-    $("n-result").innerHTML=`<p class="sm mut" style="margin-top:14px">Client créé · ${fmtGo(d.debited_gb)} débité(s).</p><div class="codebox"><span class="mono xs grow" style="word-break:break-all">${esc(d.client.link)}</span><button class="btn sm" id="n-copy">Copier</button></div>`+NPV_HOWTO;
+    $("n-result").innerHTML=`<p class="sm mut" style="margin-top:14px">Client créé · ${fmtGo(d.debited_gb)} débité(s).</p><div class="codebox"><span class="mono xs grow" style="word-break:break-all">${esc(d.client.link)}</span><button class="btn sm" id="n-copy">Copier</button></div>`+NPV_HOWTO+(d.client.status_path?`<p class="sm mut" style="margin-top:14px">Lien de suivi (le client y voit sa conso, ce qu'il lui reste et comment réactiver) :</p><div class="codebox"><span class="mono xs grow" style="word-break:break-all">${esc(location.origin+d.client.status_path)}</span><button class="btn sm" id="n-scopy">Copier</button></div>`:"");
     $("n-copy").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(d.client.link);toast("Lien copié","ok")};
+    if($("n-scopy"))$("n-scopy").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.origin+d.client.status_path);toast("Lien de suivi copié","ok")};
     toast("Client iPhone créé · reste "+r3(d.credit_left)+" Go","ok");$("n-name").value="";$("n-note").value="";loadAll();
   }catch(_){toast("Serveur injoignable","bad")}finally{b.disabled=false;b.textContent="Créer le client iPhone"}
 });

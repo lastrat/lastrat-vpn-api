@@ -4,7 +4,7 @@ import { db } from "../../../../lib/supabase.js";
 import { json, bad, parseGb, durationSecs } from "../../../../lib/helpers.js";
 import { adminGuard } from "../../../../lib/admin-auth.js";
 import { xui, xuiConfigured, xuiMissing, inboundIds, GO } from "../../../../lib/xui.js";
-import { listNpv, createNpv, actNpv, linkServer, pickHost, npvLink } from "../../../../lib/npv.js";
+import { listNpv, createNpv, actNpv, linkServer, pickHost, npvLink, statusPath } from "../../../../lib/npv.js";
 export const dynamic = "force-dynamic";
 
 const status = () => ({ configured: xuiConfigured(), missing: xuiMissing(), inbound_ids: inboundIds() });
@@ -49,7 +49,7 @@ export async function POST(req) {
       limit_ip: x.limitIp || 0, server_id: srv ? srv.id : null, host_hdr: srv ? pickHost(srv, same) : null, state: x.enable ? "actif" : "pause",
     }).select("*").single();
     if (error) return bad(/duplicate|unique/i.test(error.message) ? "Déjà importé" : "Import impossible : " + error.message, 400);
-    return json({ ok: true, client: { ...row, link: npvLink(row, servers) } });
+    return json({ ok: true, client: { ...row, link: npvLink(row, servers), status_path: statusPath(row.id) } });
   }
 
   const gb = parseGb(b.gb); // 0 = illimité (admin uniquement)

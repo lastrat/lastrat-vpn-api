@@ -848,7 +848,7 @@ pages.npv = () => {
     <td class="sm">${esc(resName(c.reseller_id))}</td>
     <td style="min-width:150px"><div class="sm num">${fmtB(c.used_bytes)} / ${c.gb ? c.gb + ' Go' : '∞'}</div><div class="${barClass(pct)}" style="margin-top:5px"><i style="width:${c.gb ? Math.max(2, pct) : 0}%"></i></div></td>
     <td>${npvTag(c.state)}<div class="xs mut">${npvExp(c.expires_at)}</div></td>
-    <td>${c.link ? `<button class="btn sm" data-nlink="${c.id}">${ic('copy', 'i16')}Lien</button>` : '<span class="xs mut">—</span>'}</td>
+    <td><div class="row gap6">${c.link ? `<button class="btn sm" data-nlink="${c.id}" title="Config à importer dans NPV Tunnel">${ic('copy', 'i16')}Config</button>` : '<span class="xs mut">—</span>'}${c.status_path ? `<button class="btn sm" data-nstat="${c.id}" title="Page où le client voit sa conso et ce qu'il lui reste">${ic('chart-bar', 'i16')}Suivi</button>` : ''}</div></td>
     <td><button class="btn sm ghost ic" data-menu data-nmenu="${c.id}" aria-label="Actions">${ic('dots-three-vertical', 'i16')}</button></td></tr>`; }).join('');
   const un = D.unlinked || [];
   const unl = un.length ? `<h3 style="margin:22px 0 8px">Clients 3x-ui non suivis (${un.length})</h3><p class="sm mut" style="margin-bottom:10px">Créés directement dans 3x-ui. Importez-les pour les gérer ici et obtenir leur lien fronté.</p>
@@ -876,13 +876,15 @@ function wireNpv() {
       const b = $('#nv-save'); b.disabled = true;
       try {
         const d = await api.post('/api/admin/npv', { name: $('#nv-name').value.trim() || 'Client', gb: String($('#nv-gb').value).replace(',', '.'), duration_s: (+$('#nv-d').value || 0) * 86400 + (+$('#nv-h').value || 0) * 3600 + (+$('#nv-m').value || 0) * 60, limit_ip: +$('#nv-ip').value || 0, reseller_id: $('#nv-res').value || null, server_id: $('#nv-srv').value || null });
-        $('#nv-out').innerHTML = `<div class="card" style="margin-top:12px;padding:12px"><div class="xs mut" style="margin-bottom:6px">Lien à envoyer au client (à importer dans NPV Tunnel) :</div><div class="mono xs" style="word-break:break-all">${esc(d.client.link)}</div><button class="btn sm" id="nv-copy" style="margin-top:8px">${ic('copy', 'i16')}Copier</button></div>`;
+        $('#nv-out').innerHTML = `<div class="card" style="margin-top:12px;padding:12px"><div class="xs mut" style="margin-bottom:6px">Lien à envoyer au client (à importer dans NPV Tunnel) :</div><div class="mono xs" style="word-break:break-all">${esc(d.client.link)}</div><button class="btn sm" id="nv-copy" style="margin-top:8px">${ic('copy', 'i16')}Copier</button>${d.client.status_path ? `<div class="xs mut" style="margin:12px 0 6px">Lien de suivi (conso, reste, réactivation via WhatsApp) :</div><div class="mono xs" style="word-break:break-all">${esc(location.origin + d.client.status_path)}</div><button class="btn sm" id="nv-scopy" style="margin-top:8px">${ic('copy', 'i16')}Copier le suivi</button>` : ''}</div>`;
         $('#nv-copy').addEventListener('click', () => copy(d.client.link, 'Lien copié'));
+        $('#nv-scopy')?.addEventListener('click', () => copy(location.origin + d.client.status_path, 'Lien de suivi copié'));
         b.textContent = 'Créé ✓'; toast('Client iPhone créé', 'ok'); loadNpvAdmin(true);
       } catch (e) { b.disabled = false; if (e.message !== 'auth') toast('Erreur : ' + e.message, 'bad'); }
     });
   });
   document.querySelectorAll('[data-nlink]').forEach(b => b.addEventListener('click', () => { const c = NPVD.items.find(x => x.id == b.dataset.nlink); if (c) copy(c.link, 'Lien copié'); }));
+  document.querySelectorAll('[data-nstat]').forEach(b => b.addEventListener('click', () => { const c = NPVD.items.find(x => x.id == b.dataset.nstat); if (c) copy(location.origin + c.status_path, 'Lien de suivi copié : le client y voit sa conso'); }));
   document.querySelectorAll('[data-nimport]').forEach(b => b.addEventListener('click', () => {
     const email = b.dataset.nimport;
     openModal(`<div class="modal-h"><h3>Importer ${esc(email)}</h3><button class="btn ic sm ghost" data-close>${ic('x', 'i16')}</button></div><div class="modal-b"><div class="form-grid">

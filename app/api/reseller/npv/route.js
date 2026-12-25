@@ -36,7 +36,7 @@ export async function POST(req) {
   } catch (e) { return bad(e.message, 502); }
   const creditLeft = addGb(r.credit_gb, -gb);
   await db.from("resellers").update({ credit_gb: creditLeft, codes_sold: r.codes_sold + 1 }).eq("id", r.id);
-  return json({ ok: true, client: { id: row.id, name: row.name, email: row.email, gb: row.gb, expires_at: row.expires_at, link: row.link }, debited_gb: gb, credit_left: creditLeft });
+  return json({ ok: true, client: { id: row.id, name: row.name, email: row.email, gb: row.gb, expires_at: row.expires_at, link: row.link, status_path: row.status_path }, debited_gb: gb, credit_left: creditLeft });
 }
 
 const ACTIONS = ["addgo", "extend", "pause", "resume", "rename", "delete"];
